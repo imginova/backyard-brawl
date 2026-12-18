@@ -23,8 +23,9 @@ const MAX_TEAM = 5;      // plants you can bring into a battle
 const MAX_MOVES = 4;     // moves a plant can have equipped at once
 // The highest level a plant can reach. World 1 (the Lawn) stops at 6
 // (owner, 2026-11-24). Each new world raises it: world 2 to 10, world 3 to
-// 15, then 5 more per world, and its battles give about enough XP to get
-// there. See "Future worlds" in CLAUDE.md for the numbers.
+// 15 and world 4 to 20, the highest level in the game (owner, 2026-12-17).
+// Each world's battles give about enough XP to get there. See "Future
+// worlds" in CLAUDE.md for the numbers.
 const MAX_LEVEL = 6;
 // Levels DON'T raise stats: every plant always has the stats from its
 // sheet in data.js. Levels unlock moves (at levels 3, 6, 8 and 10), so the
