@@ -60,6 +60,7 @@ These weren't on the sheet. They're in the plan the owner approved on 2026-11-23
 - **Rogue Bonk Choy has 3× its sheet HP** (`ROGUE_HP` 3, so 450). With 150 HP the smart test bot beat it 84–100% of the time, against about 70% for Football Zombie, but rogues are meant to be stronger than the boss. At 3× it won about 42% (Football 68%) with level-7 teams.
 - **The secret battle got a third wave** (`bucket, bucket, cone, pole`): with two waves the bot won 100%. Now about 64% at level 5 and 80% at level 7.
 - **Defibrillator has a 3-turn cooldown instead of once per battle** (owner, 2026-11-24: "it isn't as strong as revival blessing"). It still costs 100 sun and revives one plant at 30% HP; Revival blessing stays once per battle.
+- **Smite is a 34-power fire hit** (owner, 2026-12-19: "instead make smite a 34 power move"). It used to remove one enemy whatever its health, with bosses and rogues immune; now it hits anyone, armor first like any attack, for 122 at Solar Blaze's 18 attack, plus Blaze's burn. Still 200 sun and once per battle, shared with Revival blessing.
 
 ## Balance as tested (2026-11-23)
 
