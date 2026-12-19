@@ -7,8 +7,11 @@
 
    Words used a lot:
      power    how strong a move is. Damage = power x attack / 5.
-     type     blunt, sharp, fire, explosion, electric or poison. Some
-              abilities care about it (Wal-nut's Tough, Squash's Heavy).
+     type     blunt, sharp, fire, explosion, electric, poison, spore,
+              luminous or ice. Some abilities care about it (Wal-nut's
+              Tough, Squash's Heavy, Torchwood's Flame on). `type2` is a
+              second type a move also counts as (Sun flick is spore AND
+              luminous). Spore and luminous don't do anything special yet.
      contact  the attacker touches the target. Mines and Static field
               only go off on contact.
      pierce   goes straight through armor.
@@ -37,6 +40,9 @@ const STATUS = {
   burn:     { name: 'Burn',      desc: 'loses 6% max HP each turn', bad: true },
   stun:     { name: 'Stunned',   desc: 'skips its next turn', bad: true },
   provoked: { name: 'Provoked',  desc: 'must attack Squash', bad: true },
+  fast:     { name: 'Fast',      desc: '50% more speed' },
+  knuckles: { name: 'Knuckled up', desc: 'contact moves do 50% more damage' },
+  kindled:  { name: 'Kindled',   desc: 'attacks that don\'t make contact are fire and do 50% more damage' },
 };
 const DEBUFFS = Object.keys(STATUS).filter(k => STATUS[k].bad);
 
@@ -48,6 +54,11 @@ const DEBUFFS = Object.keys(STATUS).filter(k => STATUS[k].bad);
 //            (a wilted plant) or 'none'.
 //   power, hits, type, contact, pierce, chain   (see the top of the file)
 //   sun, cd  cost and cooldown. once: true = once per battle.
+//   uses     how many times per battle (Holo spore: 3).
+//   adjacent also hits the enemy standing next to the target (Giant fume).
+//   alt      another version of the same move: right-click the move (in
+//            battle or on the Team screen) to switch (Big puff).
+//   bust     Block buster's Armor buster multiplier for this move.
 //   heal     true for healing moves (Solar Blaze can't use them).
 //   can(u)   returns a reason the move can't be used right now, or ''.
 //   ok(u,t)  is t a good target? (false = greyed out)
@@ -89,7 +100,8 @@ const MOVES = {
   // Smite used to remove one enemy whatever its health (bosses and rogues
   // were immune). Since 2026-12-19 it's a 34-power hit instead (owner), so
   // it works on everyone. Solar Blaze's attack is 18: 34 x 18 / 5 = 122.
-  smite:       { name: 'Smite', desc: 'A huge blast of sunlight at one enemy.', target: 'foe', power: 34, type: 'fire', sun: 200, once: true },
+  // It's luminous too (owner, world 2 sheet: "give smite this too").
+  smite:       { name: 'Smite', desc: 'A huge blast of sunlight at one enemy.', target: 'foe', power: 34, type: 'fire', type2: 'luminous', sun: 200, once: true },
   flame_shift: { name: 'Flame shift', desc: 'Turn into Solar Blaze (40 HP, 18 attack, 15 speed): can\'t heal, but every attack burns for 2 turns. Use it again to shift back.',
                  target: 'none', sun: 50, use: u => flameShift(u) },
 
@@ -207,6 +219,99 @@ const MOVES = {
                  ok: (u, t) => debuffCount(t) > 0,
                  use: (u, t) => plague(u, t) },
 
+  // ======================================================================
+  // World 2 plants (the owner's sheet, 2026-12-19; see notes/world-2-sheet.md).
+  // Costs marked "filled in" weren't on the sheet.
+  // ======================================================================
+
+  // ===== Puff shroom =====
+  // Every puff uses a damaging move, all on the same target (doMove).
+  puff:          { name: 'Puff', desc: 'Every puff puffs at the enemy.', target: 'foe', power: 3, type: 'spore' },
+  shroom_shield: { name: 'Shroom shield', desc: 'Lend one puff to another plant: it gets a 10 shield, and the puff hits along with each of its attacks at half power until that shield breaks.', target: 'otherAlly', sun: 50, cd: 3,
+                   can: u => (puffCount(u) >= 2 ? '' : 'needs 2 puffs'),
+                   use: (u, t) => lendPuff(u, t) },
+  // The two versions of Big puff: right-click switches between them.
+  big_puff:      { name: 'Big puff', desc: 'A big puff from every puff. Free version (right-click for the 30-sun one).', target: 'foe', power: 6, type: 'spore', cd: 3, alt: 'big_puff_sun' },
+  big_puff_sun:  { name: 'Big puff', desc: 'A big puff from every puff. Sun version, no cooldown (right-click for the free one).', target: 'foe', power: 6, type: 'spore', sun: 30, alt: 'big_puff' },
+  guard:         { name: 'Guard', desc: 'Every puff but one becomes a wall in front of the whole team, with their HP. The wall takes hits for any plant until it breaks.', target: 'none',
+                   can: u => (puffCount(u) >= 2 ? '' : 'needs 2 puffs'),
+                   use: u => puffGuard(u) },
+  // Filled in: 50 sun and cd 2 (free with no cooldown, it would always beat Puff).
+  swarm:         { name: 'Swarm attack', desc: 'Every puff hits every enemy.', target: 'allFoes', power: 5, type: 'spore', sun: 50, cd: 2 },
+
+  // ===== Sun shroom =====
+  // Its stage (0, 1, 2 = growth 1, 2, max) sets the numbers; see SUN_STAGES.
+  sunny_spores:  { name: 'Sunny spores', desc: 'Make 15 sun (30 at stage 2, 70 at max growth).', target: 'none', cd: 2,
+                   use: u => { const n = SUN_STAGES[u.stage].spores; addSun(n); say(`+${n} sun!`); } },
+  sun_flick:     { name: 'Sun flick', desc: 'A flick of glowing spores.', target: 'foe', power: 5, type: 'spore', type2: 'luminous' },
+  growing_heal:  { name: 'Growing heal', desc: 'Heal one plant 10% of its max HP (25% at stage 2, 50% at max growth).', target: 'ally', sun: 25, heal: true,
+                   use: (u, t) => heal(t, t.maxHp * SUN_STAGES[u.stage].heal) },
+  holo_spore:    { name: 'Holo spore', desc: 'A random plant without one gets an extra life: the next time it wilts, it comes straight back at full HP. 3 uses per battle.', target: 'none', sun: 75, uses: 3,
+                   can: u => (alliesOf(u).some(a => !a.lives) ? '' : 'everyone has one'),
+                   use: u => holoSpore(u) },
+  self_heal:     { name: 'Self heal', desc: 'Back to full HP, plus 20 shield.', target: 'self', sun: 100, heal: true,
+                   use: u => { heal(u, u.maxHp); addArmor(u, 20); } },
+  // Power for 1 turn as on the sheet; Fast lasts 2 so it reaches the next
+  // round (turn order is set at the start of each round).
+  shroom_boost:  { name: 'Shroom boost', desc: 'Every mushroom on the team gets Power for 1 turn and Fast (50% more speed) into the next round.', target: 'team', sun: 50, cd: 2,
+                   use: u => alliesOf(u).filter(a => a.def.shroom).forEach(a => { addStatus(a, 'power', 1); addStatus(a, 'fast', 2); }) },
+  size_sacrifice:{ name: 'Size sacrifice', desc: '10 power at stage 2, 20 at max growth. Sun shroom shrinks back to stage 1.', target: 'foe', sun: 75, type: 'spore',
+                   can: u => (u.stage > 0 ? '' : 'too small'),
+                   use: (u, t) => sizeSacrifice(u, t) },
+
+  // ===== Fume shroom =====
+  // Its ability makes every attack pierce (doMove).
+  fume_shot:     { name: 'Fume shot', desc: 'A puff of fumes.', target: 'foe', power: 5, type: 'spore' },
+  goop_shot:     { name: 'Goop shot', desc: 'Hits every enemy; they\'re Slowed and Poisoned for 2 turns.', target: 'allFoes', power: 3, type: 'spore', sun: 50, cd: 2,
+                   after: u => livingFoes(u).filter(t => !t.grave).forEach(t => { addStatus(t, 'slow', 2); addStatus(t, 'poison', 2); }) },
+  punish:        { name: 'Punish shroom', desc: 'Hits an enemy that has a boost (a good status like Power).', target: 'foe', power: 10, type: 'spore', sun: 50, cd: 2,
+                   ok: (u, t) => buffCount(t) > 0 },
+  partial_heal:  { name: 'Self partial heal', desc: 'Heal 50% of max HP, plus 20 shield.', target: 'self', sun: 75, heal: true,
+                   use: u => { heal(u, u.maxHp * 0.5); addArmor(u, 20); } },
+  giant_fume:    { name: 'Giant fume', desc: 'Hits the enemy and the one next to it.', target: 'foe', power: 10, type: 'spore', adjacent: 1, sun: 75, cd: 3 },
+
+  // ===== Block buster =====
+  // Bash and Vine tangle are the owner's; the rest were designed by Claude
+  // on the owner's request (2026-12-19), with "a move that boosts contact
+  // moves" (Knuckle up).
+  bash:          { name: 'Bash', desc: 'A hard bash.', target: 'foe', power: 5, type: 'sharp', contact: true },
+  vine_tangle:   { name: 'Vine tangle', desc: 'The enemy is Slowed for 2 turns.', target: 'foe', power: 4, type: 'blunt', sun: 25,
+                   after: (u, t) => addStatus(t, 'slow', 2) },
+  knuckle_up:    { name: 'Knuckle up', desc: 'For 2 turns, every plant\'s contact moves do 50% more damage.', target: 'team', sun: 50, cd: 3,
+                   use: u => alliesOf(u).forEach(a => addStatus(a, 'knuckles', 2)) },
+  shatter:       { name: 'Shatter', desc: 'If this breaks the enemy\'s armor, the enemy is Brittle for 2 turns.', target: 'foe', power: 8, type: 'sharp', contact: true, sun: 50, cd: 2,
+                   use: (u, t) => shatter(u, t) },
+  pry_off:       { name: 'Pry off', desc: 'Pulls up to 40 armor off an enemy (no hit). Block buster gains half of it as shield.', target: 'foe', sun: 50, cd: 3,
+                   ok: (u, t) => t.armor > 0,
+                   use: (u, t) => pryOff(u, t) },
+  battering_ram: { name: 'Battering ram', desc: 'Rams an enemy and one more.', target: 'foe', power: 12, type: 'blunt', contact: true, chain: 1, sun: 75, cd: 3 },
+  demolish:      { name: 'Demolish', desc: 'Does double damage to armor instead of 1.5x.', target: 'foe', power: 20, type: 'sharp', contact: true, bust: 2, sun: 100, cd: 4 },
+
+  // ===== Peconalith =====
+  // Its id isn't 'slam' because Wal-nut already has a Slam.
+  stone_slam:    { name: 'Slam', desc: 'A heavy stone slam.', target: 'foe', power: 6, type: 'blunt', contact: true },
+  monolithic:    { name: 'Monolithic inspiration', desc: 'Everyone on its side gets Power for 2 turns.', target: 'team', sun: 100, cd: 4,
+                   use: u => alliesOf(u).forEach(a => addStatus(a, 'power', 2)) },
+  double_slam:   { name: 'Double slam', desc: 'Two slams.', target: 'foe', power: 7, hits: 2, type: 'blunt', contact: true, sun: 50, cd: 2 },
+  big_shell:     { name: 'Big shell protection', desc: 'Give a plant 60 shield.', target: 'ally', sun: 75, cd: 5,
+                   use: (u, t) => addArmor(t, 60) },
+
+  // ===== Torchwood =====
+  // Designed by Claude on the owner's request (2026-12-19); its ability
+  // (Flame on) is the owner's.
+  torch_swipe:   { name: 'Torch swipe', desc: 'A swipe of burning wood.', target: 'foe', power: 5, type: 'fire', contact: true },
+  stoke:         { name: 'Stoke', desc: 'Another plant gets Power for 2 turns.', target: 'otherAlly', sun: 25, cd: 2,
+                   use: (u, t) => addStatus(t, 'power', 2) },
+  fire_wall:     { name: 'Fire wall', desc: 'Every enemy is Burned for 2 turns.', target: 'allFoes', sun: 50, cd: 3,
+                   use: u => livingFoes(u).filter(t => !t.grave).forEach(t => addStatus(t, 'burn', 2)) },
+  flare:         { name: 'Flare', desc: 'A fireball; the enemy is Burned for 2 turns.', target: 'foe', power: 8, type: 'fire', sun: 50, cd: 2,
+                   after: (u, t) => addStatus(t, 'burn', 2) },
+  kindle:        { name: 'Kindle', desc: 'For 1 turn, Flame on works for the whole team: every plant\'s attacks that don\'t make contact are fire and do 50% more.', target: 'team', sun: 50, cd: 3,
+                   use: u => alliesOf(u).forEach(a => addStatus(a, 'kindled', 1)) },
+  smoke_screen:  { name: 'Smoke screen', desc: 'Every enemy is Weak for 2 turns.', target: 'allFoes', sun: 50, cd: 3,
+                   use: u => livingFoes(u).filter(t => !t.grave).forEach(t => addStatus(t, 'weak', 2)) },
+  inferno:       { name: 'Inferno', desc: 'Fire on every enemy.', target: 'allFoes', power: 12, type: 'fire', sun: 100, cd: 4 },
+
   // ===== Zombie moves (zombies never pay sun) =====
   // Bite is sharp (teeth). It was blunt at first so Wal-nut's Tough would
   // work on it; the owner made it sharp again on 2026-11-24, so Tough no
@@ -217,6 +322,13 @@ const MOVES = {
   ball_toss:   { name: 'Ball toss', desc: 'Throws a ball that bounces to a second plant.', target: 'foe', power: 5, type: 'blunt', chain: 1 },
   // The rogue's punch is 15 power on the sheet (the plant's is 20).
   r_wind_up:   { name: 'Wind-up punch', desc: 'A huge punch.', target: 'foe', power: 15, type: 'blunt', contact: true, cd: 3 },
+  // World 2 zombies (the owner's sheet).
+  np_bite:     { name: 'Bite', desc: 'Chomp.', target: 'foe', power: 6, type: 'sharp', contact: true },
+  bone_toss:   { name: 'Bone toss', desc: 'Throws a bone.', target: 'foe', power: 7, type: 'blunt' },
+  cheer:       { name: 'Cheer', desc: 'Another zombie gets Power for 2 turns.', target: 'otherAlly', cd: 2,
+                 use: (u, t) => addStatus(t, 'power', 2) },
+  disco_baller:{ name: 'Disco baller', desc: 'Dazzles every plant.', target: 'allFoes', power: 6, type: 'luminous', cd: 2 },
+  dazzle_dash: { name: 'Dazzle dash', desc: 'Dashes through a plant and 2 more.', target: 'foe', power: 7, type: 'blunt', contact: true, chain: 2 },
 };
 
 // ---- Plants ------------------------------------------------------------
@@ -274,6 +386,43 @@ const PLANTS = {
     passive: { name: 'Lingering stench', desc: 'Poison lasts 1 extra turn on enemies that have another debuff. Garlic heals for half of all poison damage.', lingering: true },
     learn: [[1, 'breath'], [1, 'stink_cloud'], [1, 'clove_wall'], [3, 'sicken'], [6, 'choke'], [8, 'fester'], [10, 'plague']],
   },
+
+  // ===== World 2 (the Night Yard) =====
+  // `shroom: true` marks mushrooms (for Shroom boost). `maxMoves` is how
+  // many moves the plant can bring (normally MAX_MOVES).
+  puffshroom: {
+    name: 'Puff shroom', color: 'c-puff', hp: PUFF_HP, atk: 3, spd: 7, shroom: true, maxMoves: 3,
+    passive: { name: 'Swarm', desc: 'Starts with 3 puffs (20 HP each, one shared health bar) and gains one more after each of its turns. Every puff uses its damaging moves, all on the same target.', swarm: true },
+    // Only 3 moves, and no third move or level 8 move (owner).
+    learn: [[1, 'puff'], [1, 'shroom_shield'], [3, 'big_puff'], [6, 'guard'], [10, 'swarm']],
+  },
+  sunshroom: {
+    name: 'Sun shroom', color: 'c-sunshroom', hp: SUN_STAGES[0].hp, atk: SUN_STAGES[0].atk, spd: 6, shroom: true,
+    passive: { name: 'Growth', desc: 'Makes 10 sun on each of its turns. After 2 turns it grows (50 HP, 25 sun), and after 2 more it\'s fully grown (100 HP, 7 attack, 55 sun).', growth: true },
+    learn: [[1, 'sunny_spores'], [1, 'sun_flick'], [1, 'growing_heal'], [3, 'holo_spore'], [6, 'self_heal'], [8, 'shroom_boost'], [10, 'size_sacrifice']],
+  },
+  fumeshroom: {
+    name: 'Fume shroom', color: 'c-fume', hp: 100, atk: 13, spd: 4, shroom: true,
+    passive: { name: 'Pierce', desc: 'All its attacks go straight through armor and shields.', pierceAll: true },
+    learn: [[1, 'fume_shot'], [1, 'goop_shot'], [1, 'shroom_boost'], [3, 'punish'], [6, 'partial_heal'], [8, 'holo_spore'], [10, 'giant_fume']],
+  },
+  blockbuster: {
+    name: 'Block buster', color: 'c-block', hp: 75, atk: 15, spd: 4,
+    passive: { name: 'Armor buster', desc: 'Does 50% more damage to armor, and 25% of the damage it does to armor becomes shield for itself.', armorBuster: true },
+    learn: [[1, 'bash'], [1, 'vine_tangle'], [1, 'knuckle_up'], [3, 'shatter'], [6, 'pry_off'], [8, 'battering_ram'], [10, 'demolish']],
+  },
+  peconalith: {
+    name: 'Peconalith', color: 'c-peco', hp: 125, atk: 12, spd: 1, fixedMoves: true,
+    passive: { name: 'Idol', desc: 'While Peconalith is alive, anyone on its side who wilts comes straight back at full HP (with no shield). Peconalith can\'t be healed, zombies aiming at it can\'t be pulled away, and hail doesn\'t hurt it.', idol: true, noHeal: true, steadfast: true, hailproof: true },
+    // No third move and no level 6 or 8 move. It always brings every move
+    // it knows (`fixedMoves`) until levels past 10 exist (owner).
+    learn: [[1, 'stone_slam'], [1, 'monolithic'], [3, 'double_slam'], [10, 'big_shell']],
+  },
+  torchwood: {
+    name: 'Torchwood', color: 'c-torch', hp: 100, atk: 10, spd: 4,
+    passive: { name: 'Flame on', desc: 'The plant right after Torchwood in the lineup shoots through it: its attacks that don\'t make contact (and aren\'t ice) turn to fire and do 50% more damage.', flameOn: true },
+    learn: [[1, 'torch_swipe'], [1, 'stoke'], [1, 'fire_wall'], [3, 'flare'], [6, 'kindle'], [8, 'smoke_screen'], [10, 'inferno']],
+  },
 };
 const PLANT_ORDER = Object.keys(PLANTS);
 const STARTERS = ['peashooter', 'sunflower', 'walnut'];
@@ -304,4 +453,33 @@ const ZOMBIES = {
   roguebonk:{ name: 'Rogue Bonk Choy', color: 'c-rogue', hp: 150, atk: 30, spd: 15, moves: ['rapid_jab', 'training', 'r_wind_up'], xp: 44, rogue: true,
               passive: { name: 'Strong will', desc: 'Gets stronger the lower its health.', strongWill: true },
               desc: 'A wild Bonk Choy, stronger than the boss. Beat it to have it join you.' },
+
+  // ===== World 2 (the owner's sheet, 2026-12-19) =====
+  // `armorName` is what its armor is called in the log. `lives` = extra lives.
+  newspaper:{ name: 'Newspaper Zombie', color: 'c-paper', hp: 70, armor: 50, armorName: 'newspaper', atk: 10, spd: 8, moves: ['np_bite'], xp: 7, bare: 'newspaperMad',
+              passive: { name: 'Rage', desc: 'When its newspaper is destroyed it gets Power and speed 15 for the rest of the battle.', rage: true, rageSpd: 15 },
+              desc: 'Reads behind a 50-armor newspaper. Tear it and it gets angry and fast.' },
+  // The standard Football Zombie of world 2 (the Lawn's boss is `football`).
+  footballer:{ name: 'Football Zombie', color: 'c-foot', hp: 75, armor: 100, armorName: 'helmet', atk: 14, spd: 15, moves: ['tackle', 'ball_toss'], xp: 13, bare: 'footballBare',
+              passive: { name: 'Charge', desc: 'Its first attack always goes first and does 1.25x damage.', charge: true },
+              desc: 'Not a boss any more, just a regular. A 100-armor helmet.' },
+  skeleton: { name: 'Skeleton Zombie', color: 'c-bone', hp: 40, atk: 10, spd: 10, moves: ['bone_toss'], xp: 6, lives: 1,
+              passive: { name: 'Reanimate', desc: 'Has one extra life: the first time it\'s beaten, it gets right back up.', reanimate: true },
+              desc: 'Throws bones, and has to be beaten twice.' },
+  flag:     { name: 'Flag Zombie', color: 'c-flag', hp: 90, atk: 12, spd: 9, moves: ['bite', 'cheer'], xp: 9,
+              desc: 'Waves its flag to give another zombie Power.' },
+  disco:    { name: 'Disco Zombie', color: 'c-disco', hp: 150, atk: 14, spd: 10, moves: ['bite', 'disco_baller', 'dazzle_dash'], xp: 80, boss: true,
+              passive: { name: 'Back up', desc: 'Calls 2 backup dancers at the start of every round.', backup: true },
+              desc: 'The Night Yard\'s boss. Its dancers keep coming until it\'s beaten.' },
+  dancer:   { name: 'Backup Dancer', color: 'c-dancer', hp: 65, atk: 12, spd: 8, moves: ['bite'], xp: 1,
+              desc: 'A zombie in a shiny suit. Disco Zombie calls 2 of them every round.' },
+  // Rogue plants get ROGUE_HP (3x) their HP, but this one sets its own:
+  // 2x, so 620 (owner). Its Idol brings its zombie allies back too.
+  roguepeco:{ name: 'Rogue Peconalith', color: 'c-rogue', hp: 310, atk: 22, spd: 2.2, moves: ['stone_slam', 'monolithic', 'double_slam'], xp: 70, rogue: true, hpMult: 2,
+              passive: { name: 'Idol', desc: 'While it\'s alive, any zombie that falls comes straight back at full HP (with no armor). Hail doesn\'t hurt it.', idol: true, hailproof: true },
+              desc: 'A wild Peconalith, stronger than the boss. Its Idol keeps its zombies coming back, so bring it down first. Beat it to have it join you.' },
+  // Graves (an area effect): they stand on the zombies' side, never act,
+  // and can be attacked. See GRAVE_HP / GRAVE_SPAWN in config.js.
+  grave:    { name: 'Grave', color: 'c-grave', hp: GRAVE_HP, atk: 0, spd: 0, moves: [], xp: 4, grave: true,
+              desc: 'A grave. If any are still standing when the last wave comes, 2 more zombies climb out.' },
 };

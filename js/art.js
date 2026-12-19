@@ -197,6 +197,120 @@ ddddddddddddd`,
     p p`,
   },
 
+  // ================= WORLD 2 PLANTS =================
+  puffshroom: {
+    pal: { a: '#c79be8', s: '#e9dcc0', k: EYE },
+    art: art`
+  .-.   .-.
+ (o.o) (o.o)
+  ) (   ) ( `,
+    ink: art`
+
+  k k   k k
+  sss   sss`,
+  },
+  // Sun shroom has a drawing for each growth stage.
+  sunshroomS: {
+    pal: { a: '#f2b632', s: '#e9dcc0', k: EYE },
+    art: art`
+
+  .-.
+ (^u^)
+  |_| `,
+    ink: art`
+
+
+  kkk
+  sss`,
+  },
+  sunshroom: {
+    pal: { a: '#f2b632', s: '#e9dcc0', k: EYE },
+    art: art`
+   .---.
+  ( ^u^ )
+   '---'
+    | | `,
+    ink: art`
+
+    kkk
+
+    sss`,
+  },
+  sunshroomL: {
+    pal: { a: '#ffc93a', s: '#e9dcc0', k: EYE },
+    art: art`
+  .-----.
+ (  ^u^  )
+  '-----'
+    | |
+    |_| `,
+    ink: art`
+
+    kkk
+
+    sss
+    sss`,
+  },
+  fumeshroom: {
+    pal: { a: '#9b6fc3', s: '#d9c8a8', k: EYE, f: '#b7e04a' },
+    art: art`
+   .---.
+  ( >_< )~~~
+   '---'
+   |   | `,
+    ink: art`
+
+    kkk  fff
+
+   sssss`,
+  },
+  blockbuster: {
+    pal: { a: '#b8a27a', g: STEM, k: EYE, m: '#7d6a4a' },
+    art: art`
+  _____
+ [|o o|]
+ [| = |]=@
+  \___/
+   ||| `,
+    ink: art`
+  mmmmm
+ m k k m
+ m  k  mggg
+  mmmmm
+   ggg`,
+  },
+  peconalith: {
+    pal: { a: '#a89a86', k: '#ffd76a', d: '#6f6455' },
+    art: art`
+   ____
+  /    \
+ | o  o |
+ |  /\  |
+ |  --  |
+ |______| `,
+    ink: art`
+
+  d    d
+ d k  k d
+ d  dd  d
+ d  dd  d
+ dddddddd`,
+  },
+  torchwood: {
+    pal: { a: '#8a5a32', f: '#ff8a2a', y: '#ffd21f', k: EYE },
+    art: art`
+  )\(/(
+ ( ^^^ )
+ |o   o|
+ | \_/ |
+ |_____| `,
+    ink: art`
+  fyfyf
+ f yyy f
+  k   k
+   kkk`,
+  },
+
   // ================= ZOMBIES =================
   basic: {
     pal: ZOMBIE_PAL,
@@ -312,14 +426,141 @@ aRRRRWRR
  gg kkk gg
 `,
   },
+
+  // ================= WORLD 2 ZOMBIES =================
+  newspaper: {
+    pal: { ...ZOMBIE_PAL, n: '#e9e4d6', d: '#8a8a8a' },
+    art: art`
+    ,,,
+   (x_o)
+ [NEWS]\
+ [====]|
+   /   \ `,
+    ink: art`
+    hhh
+    k k
+ nnnnnnc
+ nddddnc
+   p   p`,
+  },
+  // Newspaper Zombie once its paper is gone: angry.
+  newspaperMad: {
+    pal: { ...ZOMBIE_PAL, R: '#ff4a3a' },
+    art: art`
+    ,,,
+   (>_<)
+~==/[V]\
+   |   |
+   /   \ `,
+    ink: art`
+    hhh
+    RRR
+acccwrwc
+   c   c
+   p   p`,
+  },
+  skeleton: {
+    pal: { a: '#e8e4d8', k: '#ff6b6b' },
+    art: art`
+    ___
+   (o_o)
+ ~=/|=|\
+    |=|
+   /   \ `,
+    ink: art`
+
+    k k
+`,
+  },
+  flag: {
+    pal: { ...ZOMBIE_PAL, F: '#d0303a', s: '#c9b48a' },
+    art: art`
+ |~~~|,,,
+ |___(x_o)
+ |  /[V]\
+ |  |   |
+    /   \ `,
+    ink: art`
+ sFFFshhh
+ sFFFs k k
+ s  cwrwc
+ s  c   c
+    p   p`,
+  },
+  disco: {
+    pal: { ...ZOMBIE_PAL, h: '#4a2e1e', w: '#f4f1ff', y: '#ffd86a' },
+    art: art`
+   .~~~.
+   (x_o)
+ \=/[*]\=/
+   |   |
+   /   \ `,
+    ink: art`
+   hhhhh
+    k k
+ aawwywwaa
+   w   w
+   p   p`,
+  },
+  dancer: {
+    pal: { ...ZOMBIE_PAL, w: '#d9d2ff', y: '#ffd86a' },
+    art: art`
+    ,,,
+   (x_o)
+ \=/[*]\
+   |   |
+   /   \ `,
+    ink: art`
+    hhh
+    k k
+ aawwyww
+   w   w
+   p   p`,
+  },
+  // The rogue Peconalith: the same idol, angry red.
+  roguepeco: {
+    pal: { a: '#e0a0a0', k: '#ff6f8a', d: '#c0304a' },
+    art: art`
+   ____
+  /    \
+ | >  < |
+ |  /\  |
+ |  --  |
+ |______| `,
+    ink: art`
+
+  d    d
+ d k  k d
+ d  dd  d
+ d  dd  d
+ dddddddd`,
+  },
+  grave: {
+    pal: { a: '#8f949a', d: '#5f646a' },
+    art: art`
+   ____
+  /    \
+ | RIP  |
+ |      |
+_|______|_ `,
+    ink: art`
+
+
+
+ d      d
+dddddddddd`,
+  },
 };
+// World 2's regular Football Zombie looks like the Lawn's boss.
+DRAWINGS.footballer = DRAWINGS.football;
 
 // The drawing to use once a zombie's armor is gone.
-const BARE = { cone: 'basic', bucket: 'basic', football: 'footballBare' };
+const BARE = { cone: 'basic', bucket: 'basic', football: 'footballBare', footballer: 'footballBare', newspaper: 'newspaperMad' };
 
 // spriteKey(u): which drawing a battle unit uses right now.
 function spriteKey(u) {
   if (u.blaze) return 'solarblaze';
+  if (u.id === 'sunshroom') return ['sunshroomS', 'sunshroom', 'sunshroomL'][u.stage];
   if (BARE[u.id] && u.armorMax > 0 && u.armor <= 0) return BARE[u.id];
   return u.id;
 }

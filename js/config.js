@@ -21,14 +21,16 @@ const SUN_MAX = 999;     // the counter never goes above this
 // ---- Team, moves and levels -------------------------------------------
 const MAX_TEAM = 5;      // plants you can bring into a battle
 const MAX_MOVES = 4;     // moves a plant can have equipped at once
-// The highest level a plant can reach. World 1 (the Lawn) stops at 6
-// (owner, 2026-11-24). Each new world raises it: world 2 to 10, world 3 to
-// 15 and world 4 to 20, the highest level in the game (owner, 2026-12-17).
+// The highest level a plant can reach, per world. World 1 (the Lawn) stops
+// at 6 (owner, 2026-11-24). Each new world raises it: world 2 (the Night
+// Yard) to 10, world 3 to 15 and world 4 to 20, the highest level in the
+// game (owner, 2026-12-17). Reaching a world (beating the boss before it)
+// raises the cap for good; levelCap() in save.js works it out.
 // Going past 10 (up to 15, then up to 20) will also need an unlock for EACH
 // plant, earned by beating certain stages (owner, 2026-12-18; not built yet).
 // Each world's battles give about enough XP to get there. See "Future
 // worlds" in CLAUDE.md for the numbers.
-const MAX_LEVEL = 6;
+const WORLD_CAPS = { lawn: 6, night: 10 };
 // Levels DON'T raise stats: every plant always has the stats from its
 // sheet in data.js. Levels unlock moves (at levels 3, 6, 8 and 10), so the
 // level 8 and 10 moves come in world 2.
@@ -73,12 +75,46 @@ const MINE_POWER = 12;     // the blast of a mine lent to an ally (Lend a mine)
 const DETONATE_POWER = 10; // each mine set off by Detonate
 const STATIC_POWER = 4;    // Static field's zap on enemies that make contact
 const EXPLODE_TAKE = 0.3;  // Explode also takes 30% of each enemy's current HP
+const FAST_MULT = 1.5;     // "Fast" (Shroom boost): 50% more speed
+const KNUCKLE_MULT = 1.5;  // "Knuckled up" (Block buster's Knuckle up): contact moves do 50% more
+const ARMOR_BUST_MULT = 1.5; // Block buster's Armor buster: 50% more damage to armor
+const ARMOR_BUST_KEEP = 0.25;// ...and 25% of the armor it breaks becomes its own shield
+const TORCH_MULT = 1.5;    // Torchwood's Flame on (and Kindle): 50% more damage
+
+// ---- World 2 plants (the owner's sheet, 2026-12-19) ----------------------
+const PUFF_HP = 20;        // Puff shroom: HP of EACH puff (they share one health bar)
+const PUFF_START = 3;      // puffs it starts a battle with (+1 after each of its turns, no limit)
+const PUFF_SHIELD = 10;    // Shroom shield: the shield a lent puff gives its ally
+const PUFF_RIDER = 0.5;    // ...and the lent puff hits along at half the ally's power
+// Sun shroom grows through 3 stages, 2 of its own turns each.
+const SUN_STAGES = [       // HP, attack, sun on each of its turns, Sunny spores' sun, Growing heal
+  { hp: 30, atk: 4, sun: 10, spores: 15, heal: 0.10 },
+  { hp: 50, atk: 4, sun: 25, spores: 30, heal: 0.25 },
+  { hp: 100, atk: 7, sun: 55, spores: 70, heal: 0.50 },
+];
+const SUN_GROW_TURNS = 2;  // turns at a stage before it grows
+
+// Disco Zombie's Back up: every round it calls backup dancers until it has
+// this many again. Calling 2 MORE every round (the first version) piled
+// them up so fast that a test bot almost never beat it.
+const DANCER_MAX = 3;
+
+// ---- Area effects (some world 2 battles have them) -----------------------
+const NIGHT_SUN_CUT = 10;  // Night: the round's sun is 10 lower (15 -> 5)
+const GRAVE_HP = 100;      // Graves: each of the 2 graves has 100 HP
+const GRAVE_SPAWN = 2;     // ...and if any are still up when the last wave comes, 2 extra zombies join it
+// Hail: a 1-power sharp ice hit (from attack 10, so 2 damage) to every
+// non-ice unit at the end of each round. Armor soaks it like any hit.
+const HAIL_POWER = 1;
+const HAIL_ATK = 10;
 
 // ---- Rogue plants --------------------------------------------------------
 // Rogue plants are meant to be tougher than their area's boss (owner).
 // With the sheet's 150 HP, a test bot beat Rogue Bonk Choy more often
 // than Football Zombie (about 84-100% against 70%), so rogues get 3x the
 // HP on their sheet (like Lawn Legends). Then the bot won about 42%.
+// A rogue can set its own `hpMult` in data.js instead: Rogue Peconalith
+// gets 2x (owner, 2026-12-19: "double").
 const ROGUE_HP = 3;
 
 // ---- Between waves -----------------------------------------------------

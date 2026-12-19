@@ -34,6 +34,19 @@
   --c-pole: #d8aa74;
   --c-foot: #ff5a5a;
   --c-rogue: #ff6fa0;
+  /* World 2 */
+  --c-puff: #c79be8;
+  --c-sunshroom: #f2b632;
+  --c-fume: #b08ad8;
+  --c-block: #c8b088;
+  --c-peco: #b8ab96;
+  --c-torch: #ff9a4a;
+  --c-paper: #d8d4c8;
+  --c-bone: #e8e4d8;
+  --c-flag: #e86a5a;
+  --c-disco: #e0d0ff;
+  --c-dancer: #b8b0e8;
+  --c-grave: #8f949a;
 
   --display: 'VT323', ui-monospace, monospace;
   --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
@@ -66,6 +79,10 @@ pre { margin: 0; font-family: var(--mono); }
 .c-garlic { color: var(--c-garlic); } .c-zom { color: var(--c-zom); } .c-cone { color: var(--c-cone); }
 .c-bucket { color: var(--c-bucket); } .c-pole { color: var(--c-pole); } .c-foot { color: var(--c-foot); }
 .c-rogue { color: var(--c-rogue); }
+.c-puff { color: var(--c-puff); } .c-sunshroom { color: var(--c-sunshroom); } .c-fume { color: var(--c-fume); }
+.c-block { color: var(--c-block); } .c-peco { color: var(--c-peco); } .c-torch { color: var(--c-torch); }
+.c-paper { color: var(--c-paper); } .c-bone { color: var(--c-bone); } .c-flag { color: var(--c-flag); }
+.c-disco { color: var(--c-disco); } .c-dancer { color: var(--c-dancer); } .c-grave { color: var(--c-grave); }
 
 /* ---- Title ---- */
 #scr-title { text-align: center; padding-top: 40px; }
@@ -91,6 +108,10 @@ pre { margin: 0; font-family: var(--mono); }
 .t-rogue { color: var(--c-rogue); font-weight: 600; } .t-secret { color: var(--c-garlic); font-weight: 600; }
 .t-sign { color: var(--sun); } .t-gate { color: var(--sun); font-weight: 600; }
 .t-player { color: #fff; font-weight: 600; background: #2c5a2a; }
+/* The Night Yard: a darker map, graves and frost */
+.map.night { background: #05080f; }
+.map.night .t-grass { color: #22403a; } .map.night .t-path { color: #6a6a7a; } .map.night .t-tree { color: #2f6a4a; }
+.t-grave { color: #8f949a; } .t-frost { color: #bfe6ff; }
 .msg { margin-top: 10px; min-height: 64px; padding: 8px 10px; border: 1px solid var(--line); background: var(--panel); }
 .pad { display: grid; grid-template-columns: repeat(3, 48px); grid-template-areas: ". up ." "left . right" ". down ."; gap: 4px; margin-top: 10px; }
 .pad .up { grid-area: up; } .pad .left { grid-area: left; } .pad .right { grid-area: right; } .pad .down { grid-area: down; }
@@ -116,6 +137,12 @@ pre { margin: 0; font-family: var(--mono); }
 .bar.low i { background: #c0503a; }
 .bar.armor i { background: #6a7a8a; }
 .bar b { position: relative; display: block; font-size: 11px; line-height: 16px; font-weight: 400; padding-left: 5px; }
+/* Puff shroom: a dark line between each puff's part of the health bar.
+   --segs (how many puffs) is set on the bar by render.js. */
+.bar.segs::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / var(--segs) - 2px), #0b130b calc(100% / var(--segs) - 2px), #0b130b calc(100% / var(--segs))); }
+/* Puff shroom's Guard wall, shown above the team */
+.wall { padding: 4px 8px; border: 1px dashed var(--c-puff); color: var(--c-puff); border-radius: 4px; font-size: 13px; }
 .chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .chip { font-size: 11px; padding: 0 4px; border-radius: 3px; border: 1px solid; }
 .chip.good { color: var(--good); } .chip.bad { color: var(--bad); }

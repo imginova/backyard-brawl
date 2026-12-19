@@ -25,21 +25,27 @@ function baseUnit(o) {
     armed: false, blaze: false, airborne: false, leapAt: null, aftershock: false, charged: false,
     skipNext: false, firstRounds: 0, chargeReady: false, mineBy: null, provokedBy: null,
     lingered: false, armorBroken: false, flash: false, tasted: 0, spikedBy: null,
+    // World 2: extra lives, puffs lent by Shroom shield, Sun shroom's growth
+    // stage, Newspaper's rage and the uses left of moves like Holo spore.
+    lives: 0, puffRiders: 0, stage: 0, stageTurns: 0, enraged: false, usesLeft: {},
   }, o);
 }
 
 function makePlant(id) {
   const d = PLANTS[id];
   const own = progress.owned[id];
+  // Puff shroom's health bar holds all its puffs: 3 puffs = 60 HP.
+  const hp = has({ def: d }, 'swarm') ? PUFF_HP * PUFF_START : d.hp;
   return baseUnit({ id, side: 'ally', plant: true, def: d, name: d.name, lvl: own ? own.lvl : 1,
-    hp: d.hp, atk: d.atk, spd: d.spd, armor: 0, moves: equipped(id) });
+    hp, atk: d.atk, spd: d.spd, armor: 0, moves: equipped(id) });
 }
 
 function makeZombie(id) {
   const d = ZOMBIES[id];
+  const mult = d.rogue ? (d.hpMult || ROGUE_HP) : 1;
   return baseUnit({ id, side: 'foe', plant: false, def: d, name: d.name,
-    hp: d.hp * (d.rogue ? ROGUE_HP : 1), atk: d.atk, spd: d.spd, armor: d.armor || 0, moves: d.moves.slice(),
-    boss: !!d.boss, rogue: !!d.rogue });
+    hp: d.hp * mult, atk: d.atk, spd: d.spd, armor: d.armor || 0, moves: d.moves.slice(),
+    boss: !!d.boss, rogue: !!d.rogue, grave: !!d.grave, lives: d.lives || 0 });
 }
 
 // ---- Small lookups ------------------------------------------------------
@@ -48,13 +54,17 @@ const passiveOf = u => (u.blaze ? u.def.blaze.passive : u.def.passive) || {};
 const has = (u, flag) => !!passiveOf(u)[flag];
 const isBig = t => t.boss || t.rogue;   // bosses and rogue plants
 // alliesOf: the unit's own side (living only, unless withDown is true).
-const alliesOf = (u, withDown) => (u.side === 'ally' ? B.allies : B.foes).filter(a => withDown || !a.down);
+// Graves stand on the zombies' side but aren't anyone's ally.
+const alliesOf = (u, withDown) => (u.side === 'ally' ? B.allies : B.foes).filter(a => (withDown || !a.down) && !a.grave);
 // livingFoes: the other side, minus anyone who can't be targeted right
-// now (a Squash in the air).
+// now (a Squash in the air). Plants can target graves; zombies never do.
 const livingFoes = u => (u.side === 'ally' ? B.foes : B.allies).filter(t => !t.down && !t.airborne);
-const speedOf = u => u.spd * (u.st.slow ? SLOW_MULT : 1);
+const speedOf = u => u.spd * (u.st.slow ? SLOW_MULT : 1) * (u.st.fast ? FAST_MULT : 1);
 const debuffCount = t => DEBUFFS.filter(k => t.st[k]).length;
-const armorName = t => ({ cone: 'cone', bucket: 'bucket', football: 'helmet' }[t.id] || 'shield');
+const buffCount = t => Object.keys(t.st).filter(k => !STATUS[k].bad).length + (t.enraged ? 1 : 0);
+const armorName = t => t.def.armorName || ({ cone: 'cone', bucket: 'bucket', football: 'helmet' }[t.id] || 'shield');
+// Puff shroom: how many puffs are left (a damaged puff still counts).
+const puffCount = u => Math.max(0, Math.ceil(u.hp / PUFF_HP));
 // The move a unit really uses (Revival blessing is Smite in Solar Blaze form).
 function moveFor(u, id) {
   const mv = MOVES[id];
@@ -86,8 +96,13 @@ function startBattle(key) {
     key, def, wave: 0, round: 0, sun: SUN_START, token: Math.random(),
     allies: teamIds().map(makePlant), foes: [], queue: [], actor: null,
     phase: 'busy', pick: null, log: [], over: false, xp: 0, tally: new Map(), info: '',
+    wall: 0,   // Puff shroom's Guard: a wall that takes hits for the whole team
   };
   say(`${def.name}! Wave 1 of ${def.waves.length}.`);
+  // Area effects (world 2): say which ones this battle has.
+  if (def.night) say(`It's night: only ${SUN_INCOME - NIGHT_SUN_CUT} sun a round.`);
+  if (def.hail) say('Hail is falling: everyone but ice takes a little damage every round.');
+  if (def.graves) say('Graves stand among the zombies. Break them before the last wave, or more zombies climb out!');
   spawnWave(0);
   show('battle');
   render();
@@ -95,7 +110,16 @@ function startBattle(key) {
 }
 
 function spawnWave(i) {
-  B.foes = B.def.waves[i].map(makeZombie);
+  // Graves stay from wave to wave; the first wave brings 2 of them.
+  const graves = i === 0 && B.def.graves ? [makeZombie('grave'), makeZombie('grave')] : B.foes.filter(z => z.grave && !z.down);
+  const wave = B.def.waves[i].map(makeZombie);
+  // Graves still standing when the last wave comes: more zombies climb out.
+  const last = i === B.def.waves.length - 1;
+  if (B.def.graves && last && B.def.waves.length > 1 && graves.length) {
+    say(`${GRAVE_SPAWN} zombies climb out of the graves!`);
+    for (let n = 0; n < GRAVE_SPAWN; n++) wave.push(makeZombie(pick(['basic', 'cone', 'bucket'])));
+  }
+  B.foes = [...graves, ...wave];
   // Football Zombie's Charge: it goes first in its first round.
   B.foes.forEach(z => { if (has(z, 'charge')) { z.chargeReady = true; z.firstRounds = 1; } });
   // Potato Mine's Armed: armed again at the start of every wave.
@@ -115,9 +139,24 @@ function nextWave() {
 // ---- Rounds and turns -----------------------------------------------------
 function nextRound() {
   B.round++;
-  // Say it in the log, so the round's sun isn't mistaken for Sunflower's Sunny.
-  if (B.round > 1) { addSun(SUN_INCOME); say(`Round ${B.round}: +${SUN_INCOME} sun.`); }
-  const living = [...B.allies, ...B.foes].filter(u => !u.down);
+  if (B.round > 1) {
+    // Hail falls at the end of every round (so: before the next one starts).
+    if (B.def.hail) { hailStorm(); if (resolveEnd()) return; }
+    // Say it in the log, so the round's sun isn't mistaken for Sunflower's Sunny.
+    const sun = SUN_INCOME - (B.def.night ? NIGHT_SUN_CUT : 0);
+    addSun(sun);
+    say(`Round ${B.round}: +${sun} sun.`);
+  }
+  // Disco Zombie's Back up: at the start of every round it calls dancers
+  // until it has DANCER_MAX of them again.
+  B.foes.filter(z => !z.down && has(z, 'backup')).forEach(z => {
+    const n = DANCER_MAX - B.foes.filter(d => d.id === 'dancer' && !d.down).length;
+    if (n <= 0) return;
+    for (let i = 0; i < n; i++) B.foes.push(makeZombie('dancer'));
+    say(`${z.name} calls ${n} backup dancer${n > 1 ? 's' : ''}!`);
+  });
+  // Graves never take a turn.
+  const living = [...B.allies, ...B.foes].filter(u => !u.down && !u.grave);
   // Units with `firstRounds` (Snap, Charge) go before everyone else.
   const firsts = living.filter(u => u.firstRounds > 0);
   firsts.forEach(u => u.firstRounds--);
@@ -139,6 +178,8 @@ function startTurn(u) {
   B.phase = 'busy';
   B.pick = null;
   if (has(u, 'sunny')) { addSun(SUNNY_SUN); say(`${u.name} makes ${SUNNY_SUN} sun.`); }
+  // Sun shroom's Growth: sun on each of its turns, more as it grows.
+  if (has(u, 'growth')) { const n = SUN_STAGES[u.stage].sun; addSun(n); say(`${u.name} makes ${n} sun.`); }
   // Squash's Leap: landing is its whole turn.
   if (u.airborne) { land(u); return afterAction(u); }
   if (u.skipNext) { u.skipNext = false; say(`${u.name} is catching its breath.`); return endTurn(u); }
@@ -168,7 +209,8 @@ function afterAction(u) {
 function resolveEnd() {
   if (B.over) return true;
   if (B.allies.every(a => a.down)) { loseBattle(); return true; }
-  if (B.foes.every(z => z.down)) {
+  // A wave is over when every zombie is down; graves don't count.
+  if (B.foes.every(z => z.down || z.grave)) {
     if (B.wave < B.def.waves.length - 1) nextWave();
     else winBattle();
     return true;
@@ -192,6 +234,13 @@ function endTurn(u) {
       hit(u.spikedBy, u, SPIKE_POWER, { type: 'sharp', noTaste: true, reaction: true });
       flushTally(u);
     }
+    // Puff shroom gains a puff after each of its turns.
+    if (has(u, 'swarm') && !u.down) {
+      u.hp += PUFF_HP; u.maxHp += PUFF_HP;
+      say(`A new puff joins ${u.name} (${puffCount(u)} puffs).`);
+    }
+    // Sun shroom grows after 2 of its turns at a stage.
+    if (has(u, 'growth') && !u.down && u.stage < SUN_STAGES.length - 1 && ++u.stageTurns >= SUN_GROW_TURNS) growTo(u, u.stage + 1);
     // Statuses tick down (Stunned is used up by startTurn instead).
     Object.keys(u.st).forEach(k => {
       if (k === 'stun') return;
@@ -219,8 +268,9 @@ function hit(src, t, power, o = {}) {
   if (!t || t.down) return 0;
   const type = o.type || 'blunt';
   let d = power * src.atk / DAMAGE_DIV;
-  if (src.st.power) d *= POWER_MULT;
+  if (src.st.power || src.enraged) d *= POWER_MULT;   // enraged: Newspaper's Rage
   if (src.st.rage) d *= RAGE_MULT;
+  if (o.contact && src.st.knuckles) d *= KNUCKLE_MULT; // Block buster's Knuckle up
   if (src.st.weak) d *= WEAK_MULT;
   if (has(src, 'strongWill')) d *= 2 - src.hp / src.maxHp;   // x1 at full health, up to x2
   if (o.mult) d *= o.mult;
@@ -235,19 +285,33 @@ function hit(src, t, power, o = {}) {
   const ownMine = t.armed && has(t, 'mine');
   const lentMine = o.contact && t.st.armed ? t.mineBy : null;
 
+  // Puff shroom's Guard wall takes hits for any plant first (not piercing ones).
+  let left = d, walled = 0;
+  if (t.side === 'ally' && B.wall > 0 && !o.pierce) {
+    walled = Math.min(B.wall, left);
+    B.wall -= walled;
+    left -= walled;
+    if (B.wall <= 0) say('The puff wall breaks!');
+  }
   // Armor soaks damage first, unless the attack pierces.
   //   Heavy (Squash): only half of a blunt hit goes into the armor.
-  let toHp = d, soaked = 0;
-  if (t.armor > 0 && !o.pierce) {
-    const part = has(src, 'heavy') && type === 'blunt' ? d / 2 : d;
-    soaked = Math.min(t.armor, Math.round(part));
+  //   Armor buster (Block buster): its damage counts 1.5x against armor
+  //   (Demolish: 2x), and a quarter of what it breaks becomes its shield.
+  let toHp = left, soaked = 0;
+  if (t.armor > 0 && left > 0 && !o.pierce) {
+    const part = has(src, 'heavy') && type === 'blunt' ? left / 2 : left;
+    const bust = has(src, 'armorBuster') ? (o.bust || ARMOR_BUST_MULT) : 1;
+    soaked = Math.min(t.armor, Math.round(part * bust));
     t.armor -= soaked;
-    toHp = Math.max(0, Math.round(d - soaked));
+    toHp = Math.max(0, Math.round(left - soaked / bust));
+    const keep = bust > 1 ? Math.round(soaked * ARMOR_BUST_KEEP) : 0;
+    if (keep > 0 && !src.down) { src.armor += keep; src.armorMax = Math.max(src.armorMax, src.armor); src.armorBroken = false; }
   }
   t.hp -= toHp;
+  if (has(t, 'swarm')) syncPuffs(t);
   t.flash = true;
   const row = B.tally.get(t) || { hp: 0, armor: 0 };
-  row.hp += toHp; row.armor += soaked;
+  row.hp += toHp; row.armor += soaked; row.wall = (row.wall || 0) + walled;
   B.tally.set(t, row);
   (type === 'explosion' ? sfx.boom : type === 'electric' ? sfx.zap : sfx.hit)();
   armorCheck(t);
@@ -272,7 +336,7 @@ function hit(src, t, power, o = {}) {
       if (reed) hit(reed, src, STATIC_POWER, { type: 'electric', reaction: true });
     }
   }
-  return toHp + soaked;
+  return toHp + soaked + walled;
 }
 
 // Taste test: count one more Chomper hit on this enemy. The count lasts
@@ -286,7 +350,7 @@ function tasted(src, t) {
 function flushTally(only) {
   for (const [t, row] of B.tally) {
     if (only && t !== only) continue;
-    say(`${t.name} takes ${row.hp}${row.armor ? ` (+${row.armor} to its ${armorName(t)})` : ''}.`);
+    say(`${t.name} takes ${row.hp}${row.armor ? ` (+${row.armor} to its ${armorName(t)})` : ''}${row.wall ? ` (+${row.wall} to the puff wall)` : ''}.`);
     B.tally.delete(t);
   }
 }
@@ -295,6 +359,7 @@ function loseHp(u, n, why) {
   if (u.down || n <= 0) return;
   u.hp -= n;
   u.flash = true;
+  if (has(u, 'swarm')) syncPuffs(u);
   say(`${u.name} loses ${n} HP ${why}.`);
   if (u.hp <= 0) wilt(u);
 }
@@ -305,7 +370,86 @@ function armorCheck(t) {
     t.armorBroken = true;
     flushTally(t);
     say(t.plant ? `${t.name}'s shield is gone.` : `${t.name}'s ${armorName(t)} breaks!`);
+    // Newspaper Zombie's Rage: Power and more speed for the rest of the battle.
+    if (has(t, 'rage') && !t.enraged) {
+      t.enraged = true;
+      t.spd = passiveOf(t).rageSpd;
+      say(`${t.name} is furious!`);
+    }
+    // Puffs lent by Shroom shield pop along with the shield.
+    if (t.puffRiders) { t.puffRiders = 0; say(`The puff riding with ${t.name} pops.`); }
   }
+}
+
+// Puff shroom: its max HP is 20 per puff left, so a popped puff takes
+// its share of max HP with it (healing only fixes the damaged puff).
+function syncPuffs(u) {
+  u.maxHp = Math.max(1, puffCount(u)) * PUFF_HP;
+}
+
+// Shroom shield: one puff leaves Puff shroom to ride with an ally.
+function lendPuff(u, t) {
+  u.hp -= PUFF_HP;
+  syncPuffs(u);
+  addArmor(t, PUFF_SHIELD);
+  t.puffRiders++;
+  say(`A puff rides with ${t.name}.`);
+}
+
+// Guard: every puff but one becomes one shared wall for the team.
+function puffGuard(u) {
+  const wall = u.hp - PUFF_HP;
+  u.hp = PUFF_HP; u.maxHp = PUFF_HP;
+  B.wall += wall;
+  say(`The puffs form a ${wall} HP wall in front of the team!`);
+}
+
+// Sun shroom grows (or shrinks) to a stage. Growing adds the new max HP
+// on top of its HP; shrinking only trims HP down to the smaller max.
+function growTo(u, stage) {
+  const s = SUN_STAGES[stage];
+  const gain = s.hp - u.maxHp;
+  u.stage = stage; u.stageTurns = 0;
+  u.maxHp = s.hp; u.atk = s.atk;
+  u.hp = gain > 0 ? u.hp + gain : Math.min(u.hp, u.maxHp);
+  say(gain > 0 ? `${u.name} grows! (stage ${stage + 1})` : `${u.name} shrinks back to stage 1.`);
+}
+
+function sizeSacrifice(u, t) {
+  hit(u, t, u.stage === 2 ? 20 : 10, { type: 'spore' });
+  growTo(u, 0);
+}
+
+// Holo spore: a random plant without an extra life gets one.
+function holoSpore(u) {
+  const t = pick(alliesOf(u).filter(a => !a.lives));
+  t.lives = 1;
+  say(`${t.name} gets an extra life!`);
+}
+
+// Shatter: if the hit breaks the armor, the enemy is Brittle.
+function shatter(u, t) {
+  const had = t.armor > 0;
+  hit(u, t, 8, { type: 'sharp', contact: true });
+  if (had && t.armor <= 0 && !t.down) addStatus(t, 'brittle', 2);
+}
+
+// Pry off: armor straight off an enemy; Block buster keeps half as shield.
+function pryOff(u, t) {
+  const n = Math.min(40, t.armor);
+  t.armor -= n;
+  say(`${u.name} pries ${n} off ${t.name}'s ${armorName(t)}.`);
+  armorCheck(t);
+  addArmor(u, Math.round(n / 2));
+}
+
+// Hail: a small sharp ice hit on everyone who isn't ice or hail-proof.
+const HAIL = { atk: HAIL_ATK, st: {}, def: {}, side: 'hail' };
+function hailStorm() {
+  say('Hail pelts the battlefield!');
+  [...B.allies, ...B.foes].filter(u => !u.down && !u.grave && !u.def.ice && !has(u, 'hailproof'))
+    .forEach(u => hit(HAIL, u, HAIL_POWER, { type: 'sharp', reaction: true }));
+  flushTally();
 }
 
 function addArmor(u, n) {
@@ -318,6 +462,17 @@ function addArmor(u, n) {
 function wilt(u) {
   if (u.down) return;
   flushTally(u);
+  // Peconalith's Idol (another living unit on the same side) brings it
+  // straight back, as many times as it takes. Otherwise an extra life
+  // (Skeleton's Reanimate, Holo spore) does, once.
+  const idol = !u.grave && alliesOf(u).find(a => a !== u && has(a, 'idol'));
+  if (idol || u.lives > 0) {
+    if (!idol) u.lives--;
+    u.hp = u.maxHp; u.armor = 0; u.armorBroken = true; u.st = {}; u.puffRiders = 0;
+    say(idol ? `${idol.name}'s Idol brings ${u.name} back!` : `${u.name} gets right back up!`);
+    sfx.heal();
+    return;
+  }
   u.hp = 0; u.down = true; u.st = {};
   u.armed = false; u.airborne = false; u.aftershock = false; u.charged = false; u.skipNext = false;
   say(u.plant ? `${u.name} wilted!` : `${u.name} is defeated!`);
@@ -326,7 +481,7 @@ function wilt(u) {
 }
 
 function heal(u, amount, quiet) {
-  if (u.down) return 0;
+  if (u.down || has(u, 'noHeal')) return 0;   // Peconalith can't be healed
   const n = Math.min(u.maxHp - u.hp, Math.round(amount));
   u.hp += n;
   if (n > 0 && !quiet) { say(`${u.name} heals ${n} HP.`); sfx.heal(); }
@@ -430,11 +585,33 @@ function flameShift(u) {
   say(u.blaze ? 'Sunflower bursts into Solar Blaze!' : 'Solar Blaze cools back into Sunflower.');
 }
 
+// How many uses a per-battle move (`uses`, like Holo spore) has left.
+const usesLeft = (u, id) => (id in u.usesLeft ? u.usesLeft[id] : MOVES[id].uses);
+
+// Torchwood's Flame on: is a living Torchwood standing right before this
+// plant in the lineup?
+function torchBehind(u) {
+  if (!u.plant) return false;
+  const front = B.allies[B.allies.indexOf(u) - 1];
+  return !!front && !front.down && has(front, 'flameOn');
+}
+
+// Shroom shield's lent puffs: each hits the same enemy at half power (a
+// random enemy if the move had no single target or the target fell).
+function riderHits(u, mv, t) {
+  for (let i = 0; i < u.puffRiders && !u.down; i++) {
+    const target = mv.target === 'foe' && !t.down ? t : pick(livingFoes(u));
+    if (!target) return;
+    hit(u, target, mv.power * PUFF_RIDER, { type: 'spore' });
+  }
+}
+
 // ---- Using a move -------------------------------------------------------
 // canUse(): '' if the move can be used now, otherwise the reason.
 function canUse(u, id) {
   const mv = moveFor(u, id);
   if (u.used[id]) return 'used';
+  if (mv.uses && usesLeft(u, id) <= 0) return 'used up';
   if (u.cd[id]) return `wait ${u.cd[id]}`;
   if (u.plant && (mv.sun || 0) > B.sun) return `${mv.sun} sun`;
   if (mv.heal && u.blaze) return 'can\'t heal';
@@ -460,10 +637,26 @@ function doMove(u, id, t) {
   if (mv.once) u.used[id] = true;
   const on = t && t !== u && needsTarget(mv) ? ` on ${t.name}` : '';
   say(`${u.name} uses ${mv.name}${on}!`);
-  const o = { type: mv.type, contact: mv.contact, pierce: mv.pierce };
+  if (mv.uses) u.usesLeft[id] = usesLeft(u, id) - 1;
+  // Fume shroom's Pierce: every attack goes through armor and shields.
+  const o = { type: mv.type, contact: mv.contact, pierce: mv.pierce || has(u, 'pierceAll'), bust: mv.bust };
   if (u.chargeReady && mv.power) { o.mult = CHARGE_MULT; u.chargeReady = false; }
+  // Torchwood's Flame on (or Kindle): non-contact, non-ice attacks turn to fire, 1.5x.
+  if (mv.power && !mv.use && !o.contact && o.type !== 'ice' && (torchBehind(u) || u.st.kindled)) {
+    o.type = 'fire';
+    o.mult = (o.mult || 1) * TORCH_MULT;
+  }
   if (mv.use) mv.use(u, t);
-  else attackWith(u, mv, t, o);
+  else {
+    // Puff shroom: every puff uses a damaging move, all on the same target.
+    const times = has(u, 'swarm') ? puffCount(u) : 1;
+    for (let i = 0; i < times && !u.down && livingFoes(u).length; i++) {
+      if (mv.target === 'foe' && t.down) break;
+      attackWith(u, mv, t, o);
+    }
+    // Puffs lent by Shroom shield hit along at half power.
+    if (u.puffRiders && mv.power) riderHits(u, mv, t);
+  }
   if (mv.after && !u.down) mv.after(u, t);
   flushTally();
   render();
@@ -484,7 +677,15 @@ function attackWith(u, mv, t, o) {
     }
     return;
   }
+  const row = livingFoes(u);
+  const at = row.indexOf(t);
   for (let i = 0; i < n && !u.down && !t.down; i++) hit(u, t, mv.power, o);
+  // Adjacent (Giant fume): the enemy standing next to the target, the one
+  // after it if there is one, else the one before.
+  if (mv.adjacent) {
+    const next = row[at + 1] || row[at - 1];
+    if (next && next !== t && !next.down && !u.down) hit(u, next, mv.power, o);
+  }
   // Chains: extra enemies, picked at random.
   const electric = o.type === 'electric';
   const chains = (mv.chain || 0) + (electric && u.charged ? 2 : 0);
@@ -509,6 +710,18 @@ function playerMove(id) {
     B.pick = id;
     render();
   } else doMove(u, id, u);
+}
+
+// Right-click on Big puff: switch to its other version (saved for later
+// battles too). Each version keeps its own cooldown.
+function switchMoveVersion(u, id) {
+  if (!B || B.phase !== 'pick' || B.actor !== u) return;
+  const i = u.moves.indexOf(id);
+  if (i < 0) return;
+  u.moves[i] = switchVersion(u.id, id);
+  const mv = MOVES[u.moves[i]];
+  B.info = `${mv.name}: now the ${mv.sun ? `${mv.sun}-sun` : 'free'} version.`;
+  render();
 }
 
 function playerTarget(uid) {
@@ -539,6 +752,9 @@ function soakSun() {
 function aiTarget(u) {
   const plants = livingFoes(u);
   if (!plants.length) return null;
+  // Peconalith (steadfast): a zombie that picks it can't be pulled away.
+  const first = pick(plants);
+  if (has(first, 'steadfast')) return first;
   if (!has(u, 'vault')) {
     if (u.st.provoked && plants.includes(u.provokedBy)) return u.provokedBy;
     const taunters = plants.filter(p => p.st.taunt);
@@ -548,9 +764,12 @@ function aiTarget(u) {
 }
 
 function aiAct(u) {
-  const ready = u.moves.filter(m => !u.cd[m]);
+  // Ready moves: off cooldown, and with someone to use them on (Cheer
+  // needs another zombie).
+  const others = alliesOf(u).filter(a => a !== u);
+  const ready = u.moves.filter(m => !u.cd[m] && (MOVES[m].target !== 'otherAlly' || others.length));
   let id;
-  if (u.rogue) {
+  if (u.id === 'roguebonk') {
     // Rogue Bonk Choy trains, then throws its Wind-up punch.
     if (!u.st.power && ready.includes('training')) id = 'training';
     else if (ready.includes('r_wind_up')) id = 'r_wind_up';
@@ -561,7 +780,7 @@ function aiAct(u) {
     id = specials.length ? pick(specials) : pick(ready);
   }
   const mv = MOVES[id];
-  const t = mv.target === 'foe' ? aiTarget(u) : u;
+  const t = mv.target === 'foe' ? aiTarget(u) : mv.target === 'otherAlly' ? pick(others) : u;
   if (!t) { say(`${u.name} can't reach anyone!`); return afterAction(u); }
   doMove(u, id, t);
 }

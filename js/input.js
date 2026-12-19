@@ -54,6 +54,18 @@ $('t-detail').onclick = e => {
   sfx.click();
   renderTeam();
 };
+// Right-click (a long press on phones) on a move with two versions, like
+// Big puff, switches versions. "contextmenu" is the right-click event;
+// preventDefault() stops the browser's own menu from opening.
+$('t-detail').oncontextmenu = e => {
+  const b = e.target.closest('[data-move]');
+  if (!b || !MOVES[b.dataset.move].alt) return;
+  e.preventDefault();
+  const v = switchVersion(teamSel, b.dataset.move);
+  teamMsg = `Big puff: now the ${MOVES[v].sun ? `${MOVES[v].sun}-sun` : 'free'} version.`;
+  sfx.click();
+  renderTeam();
+};
 
 // ---- Battle ----
 $('b-actions').onclick = e => {
@@ -62,6 +74,14 @@ $('b-actions').onclick = e => {
   if (mv) { sfx.click(); playerMove(mv.dataset.move); }
   else if (act && act.dataset.act === 'soak') soakSun();
   else if (act && act.dataset.act === 'cancel') cancelPick();
+};
+// Right-click a move with two versions (Big puff) to switch, mid-battle too.
+$('b-actions').oncontextmenu = e => {
+  const b = e.target.closest('[data-move]');
+  if (!b || !MOVES[b.dataset.move].alt || !B || !B.actor || !B.actor.plant) return;
+  e.preventDefault();
+  switchMoveVersion(B.actor, b.dataset.move);
+  sfx.click();
 };
 
 // Clicking a card picks it as the target, or else shows what it is.
