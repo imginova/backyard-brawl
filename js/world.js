@@ -55,7 +55,9 @@ const BATTLES = {
   // Wave 2 had two buckets until world 1 was capped at level 6 (2026-11-24):
   // plants now get here at level 5, without their level 6 move.
   '8': { name: 'Back Fence', waves: [['bucket', 'cone', 'pole', 'basic'], ['bucket', 'cone', 'pole']], unlock: 'lightningreed' },
-  'B': { name: 'Football Zombie', boss: true, waves: [['cone', 'basic', 'pole'], ['football', 'cone', 'bucket']] },
+  // Only the main wave since 2026-12-18 (owner). It used to start with a
+  // warm-up wave of cone, basic and pole.
+  'B': { name: 'Football Zombie', boss: true, waves: [['football', 'cone', 'bucket']] },
   'R': { name: 'Rogue Bonk Choy', optional: true, rogue: true, waves: [['pole', 'roguebonk', 'pole']], unlock: 'bonkchoy' },
   'S': { name: 'The Stinky Thicket', optional: true, secret: true,
          // 3 waves: with only the first two, a test bot won 100% of the time.
