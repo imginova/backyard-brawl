@@ -46,35 +46,57 @@ let mapMsg = null;
 
 const BATTLE_CLASS = { B: 't-boss', R: 't-rogue', S: 't-secret' };
 
+// The world you're in (WORLDS in world.js). An unknown one (a save from a
+// newer version) falls back to the Lawn.
+const curWorld = () => WORLDS[progress.world] || WORLDS.lawn;
+
 function tileAt(x, y) {
-  return (LAWN_MAP[y] || '')[x] || '#';
+  return (curWorld().map[y] || '')[x] || '#';
 }
 
+// The battle a tile starts, if any ('1' on the Night Yard is 'n1').
+const battleKey = ch => (/[0-9BRS]/.test(ch) ? curWorld().prefix + ch : null);
 function isBattleTile(ch) {
-  return !!BATTLES[ch];
+  return !!BATTLES[battleKey(ch)];
 }
 
 function canWalk(x, y) {
   const ch = tileAt(x, y);
-  return WALKABLE.includes(ch) || (isBattleTile(ch) && progress.beaten[ch]);
+  if (ch === 'x') return !!progress.cryptOpen;   // the crypt gate, once opened
+  return WALKABLE.includes(ch) || (isBattleTile(ch) && progress.beaten[battleKey(ch)]);
 }
 
 // How one tile is drawn: [character, CSS class].
 function tileLook(ch) {
   if (isBattleTile(ch)) {
-    if (progress.beaten[ch]) return [':', 't-path'];
+    if (progress.beaten[battleKey(ch)]) return [':', 't-path'];
     return [ch, BATTLE_CLASS[ch] || 't-battle'];
   }
+  if (PUZZLE_GRAVES[ch]) return ['+', 't-grave'];
   return {
     '#': ['#', 't-fence'], '"': ['"', 't-grass'], 'T': ['T', 't-tree'], '~': ['~', 't-pond'],
     'H': ['H', 't-house'], '%': ['%', 't-hedge'], '$': ['%', 't-hedge t-sus'], ':': [':', 't-path'],
     '.': ['.', 't-short'], '@': [':', 't-path'], '?': ['?', 't-sign'], 'G': ['G', 't-gate'],
+    '+': ['+', 't-grave'], '*': ['*', 't-frost'], '=': ['=', 't-fence'], 'L': ['<', 't-gate'],
+    'x': progress.cryptOpen ? [':', 't-path'] : ['x', 't-gate'],
   }[ch] || [ch, ''];
 }
 
+// Go to another world. Where you were is remembered, so coming back puts
+// you where you left; the first visit starts at that map's "@".
+function travel(world) {
+  progress.posBy = Object.assign({}, progress.posBy, { [progress.world]: progress.pos });
+  progress.world = world;
+  progress.pos = progress.posBy[world] || findStart(WORLDS[world].map);
+  saveProgress();
+}
+
 function renderMap() {
+  const w = curWorld();
+  document.querySelector('#scr-map .area').textContent = w.name;
+  $('m-map').classList.toggle('night', !!w.night);
   const { x: px, y: py } = progress.pos;
-  $('m-map').innerHTML = LAWN_MAP.map((row, y) => [...row].map((ch, x) => {
+  $('m-map').innerHTML = w.map.map((row, y) => [...row].map((ch, x) => {
     if (x === px && y === py) return '<span class="t-player">@</span>';
     const [c, cls] = tileLook(ch);
     return `<span class="${cls}">${esc(c)}</span>`;
@@ -111,13 +133,57 @@ function moveMap(dx, dy) {
     saveProgress();
     sfx.step();
   } else if (isBattleTile(ch)) {
-    openPrebattle(ch);
+    openPrebattle(battleKey(ch));
   } else if (ch === '?') {
-    mapMsg = { text: esc(SIGNS[`${y},${x}`] || 'The sign is too faded to read.') };
+    mapMsg = { text: esc(curWorld().signs[`${y},${x}`] || 'The sign is too faded to read.') };
+  } else if (ch === 'G' && progress.world === 'lawn') {
+    // The Lawn's gate leads to the Night Yard once the boss is beaten.
+    if (progress.beaten.B) {
+      travel('night');
+      mapMsg = { text: `You step through the gate into <b>the Night Yard</b>. Plants can now reach <b>level ${levelCap()}</b>. New zombies shuffle between the graves...` };
+    } else mapMsg = { text: 'The gate is locked. Something big is guarding the Lawn...' };
   } else if (ch === 'G') {
-    mapMsg = { text: progress.beaten.B ? esc(GATE_TEXT) : 'The gate is locked. Something big is guarding the Lawn...' };
+    mapMsg = { text: progress.beaten.nB ? esc(GATE_TEXT) : 'The gate is locked. Music thumps somewhere behind it...' };
+  } else if (ch === 'L') {
+    travel('lawn');
+    mapMsg = { text: 'You head back to <b>the Lawn</b>.' };
+  } else if (PUZZLE_GRAVES[ch]) {
+    visitGrave(ch);
+  } else if (ch === 'x') {
+    mapMsg = { text: 'An iron gate, rusted shut. Old graves stand all around the yard...' };
   }
   renderMap();
+}
+
+// The Night Yard's grave puzzle: bump the four old graves oldest first.
+// The right next grave moves you along; a wrong one starts you over.
+function visitGrave(ch) {
+  let text = esc(PUZZLE_GRAVES[ch]);
+  if (!progress.cryptOpen) {
+    if (PUZZLE_ORDER[progress.graveSteps || 0] === ch) {
+      progress.graveSteps = (progress.graveSteps || 0) + 1;
+      text += '<br>You pay your respects. A cold wind stirs.';
+      if (progress.graveSteps >= PUZZLE_ORDER.length) {
+        progress.cryptOpen = true;
+        text += '<br><b>Somewhere below the yard, an iron gate creaks open...</b>';
+        sfx.unlock();
+      }
+    } else if (progress.graveSteps) {
+      progress.graveSteps = PUZZLE_ORDER[0] === ch ? 1 : 0;
+      text += '<br>The wind dies down. Maybe you should start again.';
+    }
+    saveProgress();
+  }
+  mapMsg = { text };
+}
+
+// The area effects of a battle, for the "ready to fight?" box.
+function areaText(def) {
+  const parts = [];
+  if (def.night) parts.push(`Night: ${SUN_INCOME - NIGHT_SUN_CUT} sun a round`);
+  if (def.graves) parts.push('Graves');
+  if (def.hail) parts.push('Hail');
+  return parts.join(' · ');
 }
 
 const zombieList = wave => wave.map(id => ZOMBIES[id].name).join(', ');
@@ -127,7 +193,8 @@ function openPrebattle(key) {
   const waves = def.waves.map((w, i) => `${i + 1}) ${esc(zombieList(w))}`).join('<br>');
   const reward = def.unlock && !progress.owned[def.unlock] ? `<br>Reward: <b>${esc(PLANTS[def.unlock].name)}</b> joins your garden.` : '';
   const tag = def.boss ? ' <span class="t-boss">BOSS</span>' : def.rogue ? ' <span class="t-rogue">ROGUE (optional, tougher than the boss)</span>' : def.secret ? ' <span class="t-secret">SECRET</span>' : '';
-  mapMsg = { battle: key, text: `<b>${esc(def.name)}</b>${tag}<br>${waves}${reward}` };
+  const area = areaText(def);
+  mapMsg = { battle: key, text: `<b>${esc(def.name)}</b>${tag}${area ? `<br><span class="dim">${area}</span>` : ''}<br>${waves}${reward}` };
   sfx.click();
 }
 
@@ -181,11 +248,11 @@ function renderTeam() {
 function plantDetail(id) {
   const p = PLANTS[id];
   const own = progress.owned[id];
-  const eq = equipped(id);
-  const xpLine = own.lvl >= MAX_LEVEL ? 'Max level' : `XP ${own.xp}/${xpToNext(own.lvl)}`;
+  const eq = equippedBase(id);
+  const xpLine = own.lvl >= levelCap() ? `Level cap (${levelCap()})` : `XP ${own.xp}/${xpToNext(own.lvl)}`;
   const blaze = p.blaze ? `<div class="dim">Solar Blaze form: HP ${p.blaze.hp} · Attack ${p.blaze.atk} · Speed ${p.blaze.spd} · ${esc(p.blaze.passive.name)}: ${esc(p.blaze.passive.desc)}</div>` : '';
   const moves = p.learn.map(([at, m]) => {
-    const mv = MOVES[m];
+    const mv = MOVES[moveVersion(id, m)];   // Big puff: the version it uses
     if (own.lvl < at) {
       return `<div class="tmove locked"><span class="mname">Lv${at}: ${esc(mv.name)}</span>
         <span class="mmeta">${esc(moveMeta(mv))}</span><span class="mdesc">${esc(mv.desc)}</span></div>`;
@@ -198,11 +265,12 @@ function plantDetail(id) {
   return `<div class="dhead">
       <pre class="spr">${spriteHtml(id)}</pre>
       <div><div class="uname ${p.color}">${esc(p.name)} <span class="lvl">Lv${own.lvl}</span></div>
-        <div>HP ${p.hp} · Attack ${p.atk} · Speed ${p.spd}</div>
+        <div>HP ${p.hp}${has({ def: p }, 'swarm') ? ' per puff' : ''} · Attack ${p.atk} · Speed ${p.spd}</div>
         <div class="dim">${xpLine}</div>
         <div><b>${esc(p.passive.name)}:</b> ${esc(p.passive.desc)}</div>${blaze}</div>
     </div>
-    <div class="dim">Moves equipped: ${eq.length}/${MAX_MOVES}. Click a move to turn it on or off.</div>
+    <div class="dim">${p.fixedMoves ? `${esc(p.name)} always brings every move it knows.`
+      : `Moves equipped: ${eq.length}/${maxMovesOf(id)}. Click a move to turn it on or off.`}${p.learn.some(([, m]) => MOVES[m].alt) ? ' Right-click Big puff to switch versions.' : ''}</div>
     <div class="tmoves">${moves}</div>`;
 }
 

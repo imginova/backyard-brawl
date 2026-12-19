@@ -19,18 +19,21 @@ function newProgress() {
   const owned = {};
   STARTERS.forEach(id => { owned[id] = { lvl: 1, xp: 0, equip: startingMoves(id, 1) }; });
   return {
-    owned,                       // { plant id: { lvl, xp, equip: [move ids] } }
+    owned,                       // { plant id: { lvl, xp, equip: [move ids], alt: { move: version } } }
     team: STARTERS.slice(),      // the plants you bring into battle (up to 5)
     beaten: {},                  // { battle key: true }
-    pos: findStart(),            // { x, y } on the map
+    world: 'lawn',               // which map you're on (see WORLDS in world.js)
+    pos: findStart(),            // { x, y } on that map
+    posBy: {},                   // { world: { x, y } }: where you left the other maps
+    graveSteps: 0,               // the Night Yard's grave puzzle: graves visited in the right order
     introSeen: false,
   };
 }
 
-// Where the "@" is on the map.
-function findStart() {
-  for (let y = 0; y < LAWN_MAP.length; y++) {
-    const x = LAWN_MAP[y].indexOf('@');
+// Where the "@" is on a map (the Lawn unless another map is given).
+function findStart(map = LAWN_MAP) {
+  for (let y = 0; y < map.length; y++) {
+    const x = map[y].indexOf('@');
     if (x >= 0) return { x, y };
   }
   return { x: 1, y: 1 };
@@ -71,34 +74,74 @@ function knownMoves(id, lvl) {
   return PLANTS[id].learn.filter(([at]) => lvl >= at).map(([, m]) => m);
 }
 
-// A new plant starts with its first 4 known moves equipped.
-function startingMoves(id, lvl) {
-  return knownMoves(id, lvl).slice(0, MAX_MOVES);
+// How many moves a plant can bring (Puff shroom only gets 3). A function
+// declaration (not a const), because newProgress() runs before this line.
+function maxMovesOf(id) {
+  return PLANTS[id].maxMoves || MAX_MOVES;
 }
 
-// The moves a plant brings into battle. A saved move that no longer
-// exists is skipped here (not deleted from the save).
-function equipped(id) {
+// A new plant starts with its first known moves equipped.
+function startingMoves(id, lvl) {
+  return knownMoves(id, lvl).slice(0, maxMovesOf(id));
+}
+
+// Moves with two versions (Big puff): the version this plant uses. The
+// choice is saved per plant in `alt`, keyed by the move it learned.
+function moveVersion(id, m) {
   const own = progress.owned[id];
+  const v = own && own.alt && own.alt[m];
+  return v && MOVES[v] ? v : m;
+}
+
+// The learned move a version belongs to ('big_puff_sun' -> 'big_puff').
+function baseMove(id, m) {
+  const entry = PLANTS[id].learn.find(([, l]) => l === m || MOVES[l].alt === m);
+  return entry ? entry[1] : m;
+}
+
+// The moves a plant has turned on, as learned. A saved move that no
+// longer exists is skipped here (not deleted from the save). Peconalith
+// (`fixedMoves`) always has every move it knows.
+function equippedBase(id) {
+  const own = progress.owned[id];
+  if (PLANTS[id].fixedMoves) return knownMoves(id, own ? own.lvl : 1);
   const list = (own && own.equip || []).filter(m => MOVES[m]);
   return list.length ? list : startingMoves(id, own ? own.lvl : 1);
 }
 
+// The moves a plant brings into battle, in the versions it picked.
+function equipped(id) {
+  return equippedBase(id).map(m => moveVersion(id, m));
+}
+
 // Team screen: turn a move on or off. Returns a message if it can't.
 function toggleMove(id, move) {
+  if (PLANTS[id].fixedMoves) return `${PLANTS[id].name} always brings every move it knows.`;
   const own = progress.owned[id];
-  const list = equipped(id).slice();
+  const max = maxMovesOf(id);
+  const list = equippedBase(id).slice();
   const i = list.indexOf(move);
   if (i >= 0) {
     if (list.length === 1) return 'A plant needs at least one move.';
     list.splice(i, 1);
   } else {
-    if (list.length >= MAX_MOVES) return `Only ${MAX_MOVES} moves at once: turn one off first.`;
+    if (list.length >= max) return `Only ${max} moves at once: turn one off first.`;
     list.push(move);
   }
   own.equip = list;
   saveProgress();
   return '';
+}
+
+// Right-click on a move with two versions: switch to the other one.
+// Returns the version now in use.
+function switchVersion(id, m) {
+  const base = baseMove(id, m);
+  const own = progress.owned[id];
+  own.alt = Object.assign({}, own.alt);
+  own.alt[base] = MOVES[moveVersion(id, base)].alt;
+  saveProgress();
+  return own.alt[base];
 }
 
 // Team screen: put a plant in or out of the team.
@@ -130,22 +173,29 @@ function moveInTeam(id, dir) {
 // giveXp adds XP to one plant and returns lines like "Peashooter reached
 // level 3!" and "...learned Quick shot!". A newly learned move is put
 // straight into a free move slot, if there is one.
+// The level cap right now: the cap of the furthest world you've reached
+// (WORLD_CAPS in config.js, worldOpen in world.js).
+function levelCap() {
+  return Math.max(...WORLD_ORDER.filter(worldOpen).map(w => WORLD_CAPS[w]));
+}
+
 function giveXp(id, amount) {
   const own = progress.owned[id];
   const lines = [];
-  if (!own || own.lvl >= MAX_LEVEL) return lines;
+  const cap = levelCap();
+  if (!own || own.lvl >= cap) return lines;
   own.xp += Math.round(amount);
-  while (own.lvl < MAX_LEVEL && own.xp >= xpToNext(own.lvl)) {
+  while (own.lvl < cap && own.xp >= xpToNext(own.lvl)) {
     own.xp -= xpToNext(own.lvl);
     own.lvl++;
     lines.push(`${PLANTS[id].name} reached level ${own.lvl}!`);
     PLANTS[id].learn.filter(([at]) => at === own.lvl).forEach(([, m]) => {
       lines.push(`${PLANTS[id].name} learned ${MOVES[m].name}!`);
-      const list = equipped(id);
-      if (list.length < MAX_MOVES && !list.includes(m)) own.equip = list.concat(m);
+      const list = equippedBase(id);
+      if (!PLANTS[id].fixedMoves && list.length < maxMovesOf(id) && !list.includes(m)) own.equip = list.concat(m);
     });
   }
-  if (own.lvl >= MAX_LEVEL) own.xp = 0;
+  if (own.lvl >= cap) own.xp = 0;
   return lines;
 }
 

@@ -11,15 +11,17 @@
 function moveMeta(mv) {
   const parts = [];
   if (mv.power) parts.push(`power ${mv.power}${mv.hits ? 'x' + mv.hits : ''}`);
-  if (mv.type) parts.push(mv.type);
+  if (mv.type) parts.push(mv.type2 ? `${mv.type}/${mv.type2}` : mv.type);
   if (mv.power) parts.push(mv.contact ? 'contact' : 'no contact');
   if (mv.pierce) parts.push('pierces armor');
   if (mv.chain) parts.push(`chain ${mv.chain}`);
+  if (mv.adjacent) parts.push('+ the enemy next to it');
   if (mv.target === 'allFoes') parts.push('every enemy');
   if (mv.target === 'randomFoes') parts.push('random enemies');
   parts.push(mv.sun ? `${mv.sun} sun` : 'free');
   if (mv.cd) parts.push(`cd ${mv.cd}`);
   if (mv.once) parts.push('once per battle');
+  if (mv.uses) parts.push(`${mv.uses} uses per battle`);
   return parts.join(' · ');
 }
 
@@ -39,6 +41,12 @@ function chipsHtml(u) {
   if (u.firstRounds > 0) chips.push('<span class="chip good">Goes first</span>');
   // Taste test: how many times Chomper has bitten this enemy.
   if (u.tasted) chips.push(`<span class="chip bad" title="Chomper's hits on it are ${u.tasted * 25}% stronger">Tasted ${u.tasted}</span>`);
+  // World 2.
+  if (has(u, 'swarm')) chips.push(`<span class="chip good">${puffCount(u)} puffs</span>`);
+  if (has(u, 'growth')) chips.push(`<span class="chip good" title="${SUN_STAGES[u.stage].sun} sun a turn">Stage ${u.stage + 1}</span>`);
+  if (u.lives) chips.push('<span class="chip good" title="Comes straight back the next time it falls">Extra life</span>');
+  if (u.puffRiders) chips.push(`<span class="chip good" title="Lent puffs hit along with its attacks">Puff x${u.puffRiders}</span>`);
+  if (u.enraged) chips.push('<span class="chip bad" title="Power and speed 15 for the rest of the battle">Enraged</span>');
   return chips.join('');
 }
 
@@ -52,13 +60,15 @@ function unitCard(u, targets) {
   if (u.flash) classes.push('hurt');
   u.flash = false;
   const lvl = u.plant ? ` <span class="lvl">Lv${u.lvl}</span>` : u.boss ? ' <span class="lvl boss">BOSS</span>' : u.rogue ? ' <span class="lvl boss">ROGUE</span>' : '';
+  // Puff shroom's health bar shows one segment per puff.
+  const segs = has(u, 'swarm') && !u.down ? ` style="--segs:${Math.max(1, puffCount(u))}"` : '';
   const armor = u.armor > 0
     ? `<div class="bar armor"><i style="width:${Math.min(100, u.armor / Math.max(u.armorMax, 1) * 100)}%"></i><b>${u.plant ? 'shield' : armorName(u)} ${u.armor}</b></div>` : '';
   return `<div class="${classes.join(' ')}" data-uid="${u.uid}">
     <pre class="spr">${spriteHtml(spriteKey(u))}</pre>
     <div class="ubody">
       <div class="uname ${color}">${esc(u.name)}${lvl}</div>
-      <div class="bar hp ${pct < 30 ? 'low' : ''}"><i style="width:${pct}%"></i><b>${Math.max(0, u.hp)}/${u.maxHp}</b></div>
+      <div class="bar hp ${pct < 30 ? 'low' : ''} ${segs ? 'segs' : ''}"${segs}><i style="width:${pct}%"></i><b>${Math.max(0, u.hp)}/${u.maxHp}</b></div>
       ${armor}
       <div class="chips">${u.down ? '<span class="chip bad">wilted</span>' : chipsHtml(u)}</div>
     </div>
@@ -70,9 +80,12 @@ function render() {
   const u = B.actor;
   const targets = B.phase === 'target' ? validTargets(u, moveFor(u, B.pick)) : [];
   $('b-title').textContent = `${B.def.name}`;
-  $('b-wave').textContent = `Wave ${B.wave + 1}/${B.def.waves.length} · Round ${Math.max(1, B.round)}`;
+  const area = areaText(B.def);
+  $('b-wave').textContent = `Wave ${B.wave + 1}/${B.def.waves.length} · Round ${Math.max(1, B.round)}${area ? ` · ${area}` : ''}`;
   $('b-sun').textContent = `SUN ${B.sun}`;
-  $('b-allies').innerHTML = B.allies.map(a => unitCard(a, targets)).join('');
+  // Puff shroom's Guard wall stands in front of the team.
+  const wall = B.wall > 0 ? `<div class="wall">Puff wall: ${B.wall} HP (takes hits for any plant)</div>` : '';
+  $('b-allies').innerHTML = wall + B.allies.map(a => unitCard(a, targets)).join('');
   $('b-foes').innerHTML = B.foes.map(z => unitCard(z, targets)).join('');
   $('b-actions').innerHTML = actionsHtml(u);
   const log = $('b-log');

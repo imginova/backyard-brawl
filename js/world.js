@@ -1,5 +1,6 @@
 /* =====================================================================
-   world.js: the Lawn's map, its battles and what they unlock.
+   world.js: the maps (the Lawn and the Night Yard), their battles and
+   what they unlock.
 
    The map is a list of text rows. Each character is one tile:
      #  fence           "  tall grass      T  tree       ~  pond
@@ -64,5 +65,78 @@ const BATTLES = {
          waves: [['bucket', 'cone', 'cone'], ['bucket', 'bucket', 'pole', 'pole'], ['bucket', 'bucket', 'cone', 'pole']], unlock: 'garlic' },
 };
 
-// What the gate says once the boss is beaten.
-const GATE_TEXT = 'The Lawn is safe... for now. The next area is coming in a future update!';
+// ======================================================================
+// World 2: the Night Yard (designed by Claude on the owner's request,
+// 2026-12-19, from the owner's world 2 sheet: notes/world-2-sheet.md).
+// Extra tiles on this map:
+//     +  a grave (just scenery)         *  frost around the rogue's patch
+//     =  the crypt's iron fence         x  the crypt gate (opens once
+//     L  the road back to the Lawn         the grave puzzle is solved)
+//     a b c d  the four old graves of the puzzle (drawn like +; bump into
+//        one to read it). Visit them oldest first to open the crypt.
+// Its battles are 'n' + the tile ('n1', 'nB', ...), so they never clash
+// with the Lawn's in the save.
+// ======================================================================
+const NIGHT_MAP = [
+  '########################################',
+  '#+"""""+"""""T""""""+""""""""""+**"""""#',
+  '#""?"""""""""""""+""""""""""""""*R*""""#',
+  '#L@:::::1::::::::2:::::::::3:::::::::::#',
+  '#""a"""""""+""""""""+""""""""""+""""":"#',
+  '#"""""T"""""""b""""""""T"""""""+"""""::#',
+  '#":::::::6::::::::::5::::::::::4:::::::#',
+  '#":""+""""""+"""""c""""""+"""""""T"""""#',
+  '#":?""""T""""""""""""""d"""""""+"""""""#',
+  '#"::::7::::::::8::::::::9:::::B:::::G""#',
+  '#========x=============================#',
+  '#""+"""".S.""+"""""+"""""+"""""+"""""+"#',
+  '########################################',
+];
+
+const NIGHT_SIGNS = {
+  '2,3': 'THE NIGHT YARD. Some fights here are at NIGHT (less sun each round), some have GRAVES (break them before the last wave, or more zombies climb out), and one has HAIL. Mushrooms grow well in the dark...',
+  '8,3': 'An old story: a flame sleeps in the crypt, waiting for someone who pays respects to the four old graves in order, from the oldest to the newest.',
+};
+
+// The puzzle graves: what each one says, and the right order (oldest first).
+const PUZZLE_GRAVES = {
+  a: 'Here lies Mabel Thorn, 1923. "She kept the porch light on."',
+  b: 'Here lies Old Bertram, 1887. "First to plant, first to rest."',
+  c: 'Here lies Gus Pepper, 1954. "Still owes us a casserole."',
+  d: 'Here lies Edna Ash, 1901. "Warm hands, warmer heart."',
+};
+const PUZZLE_ORDER = ['b', 'd', 'a', 'c'];
+
+// Night Yard battles. Area effects: `night` (less sun), `graves` (2 graves
+// that spawn more zombies if still up at the last wave) and `hail`.
+// Unlocks: Puff shroom (1), Sun shroom (3), Fume shroom (5), Block buster
+// (8), Peconalith (rogue) and Torchwood (the crypt).
+Object.assign(BATTLES, {
+  'n1': { name: 'Dusk Gate', waves: [['basic', 'newspaper'], ['newspaper', 'cone', 'basic']], unlock: 'puffshroom' },
+  'n2': { name: 'Gravel Walk', graves: true, waves: [['basic', 'cone', 'newspaper'], ['newspaper', 'basic', 'skeleton']] },
+  'n3': { name: 'Bone Garden', night: true, waves: [['skeleton', 'skeleton', 'basic'], ['skeleton', 'newspaper', 'bucket']], unlock: 'sunshroom' },
+  'n4': { name: 'Flagpole', waves: [['flag', 'basic', 'cone'], ['flag', 'newspaper', 'newspaper', 'skeleton']] },
+  'n5': { name: 'Moonlit Path', night: true, graves: true, waves: [['skeleton', 'cone', 'newspaper'], ['flag', 'bucket', 'newspaper'], ['skeleton', 'skeleton', 'flag']], unlock: 'fumeshroom' },
+  'n6': { name: 'Huddle', waves: [['footballer', 'basic', 'skeleton'], ['footballer', 'flag', 'newspaper']] },
+  'n7': { name: 'Tombstone Row', graves: true, waves: [['newspaper', 'newspaper', 'skeleton'], ['footballer', 'skeleton', 'flag']] },
+  'n8': { name: 'Midnight', night: true, waves: [['cone', 'footballer', 'basic'], ['newspaper', 'footballer', 'skeleton']], unlock: 'blockbuster' },
+  'n9': { name: 'Last Dance', graves: true, waves: [['flag', 'newspaper', 'skeleton'], ['footballer', 'skeleton', 'flag']] },
+  'nB': { name: 'Disco Zombie', boss: true, night: true, waves: [['disco']] },
+  'nR': { name: 'Rogue Peconalith', optional: true, rogue: true, hail: true, waves: [['newspaper', 'roguepeco', 'newspaper']], unlock: 'peconalith' },
+  'nS': { name: 'The Crypt', optional: true, secret: true, night: true, graves: true,
+          waves: [['skeleton', 'skeleton', 'newspaper'], ['skeleton', 'skeleton', 'footballer'], ['skeleton', 'skeleton', 'skeleton', 'flag']], unlock: 'torchwood' },
+});
+
+// ---- The worlds ----------------------------------------------------------------
+// Each world has its map, signs, the prefix its battle keys use, and the
+// battle that opens it (beating the previous world's boss). The level cap
+// of each world is in WORLD_CAPS (config.js).
+const WORLDS = {
+  lawn:  { name: 'THE LAWN', map: LAWN_MAP, signs: SIGNS, prefix: '', opensAfter: null },
+  night: { name: 'THE NIGHT YARD', map: NIGHT_MAP, signs: NIGHT_SIGNS, prefix: 'n', opensAfter: 'B', night: true },
+};
+const WORLD_ORDER = ['lawn', 'night'];
+const worldOpen = w => !WORLDS[w].opensAfter || !!progress.beaten[WORLDS[w].opensAfter];
+
+// What the Night Yard's far gate says.
+const GATE_TEXT = 'The Night Yard is quiet... for now. The next area is coming in a future update!';
