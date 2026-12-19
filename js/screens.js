@@ -69,7 +69,8 @@ function canWalk(x, y) {
 // How one tile is drawn: [character, CSS class].
 function tileLook(ch) {
   if (isBattleTile(ch)) {
-    if (progress.beaten[battleKey(ch)]) return [':', 't-path'];
+    // A beaten battle stays on the map, dimmed: step on it to fight again.
+    if (progress.beaten[battleKey(ch)]) return [ch, 't-beaten'];
     return [ch, BATTLE_CLASS[ch] || 't-battle'];
   }
   if (PUZZLE_GRAVES[ch]) return ['+', 't-grave'];
@@ -88,7 +89,15 @@ function travel(world) {
   progress.posBy = Object.assign({}, progress.posBy, { [progress.world]: progress.pos });
   progress.world = world;
   progress.pos = progress.posBy[world] || findStart(WORLDS[world].map);
+  fixPos();
   saveProgress();
+}
+
+// If the saved spot isn't somewhere you can stand any more (the Night
+// Yard's map changed on 2026-12-19), go back to that map's start.
+function fixPos() {
+  const p = progress.pos;
+  if (!p || !canWalk(p.x, p.y)) progress.pos = findStart(curWorld().map);
 }
 
 function renderMap() {
@@ -115,6 +124,7 @@ function renderMap() {
 function goMap() {
   B = null;
   show('map');
+  fixPos();
   if (!progress.introSeen) {
     progress.introSeen = true;
     saveProgress();
@@ -132,6 +142,8 @@ function moveMap(dx, dy) {
     progress.pos = { x, y };
     saveProgress();
     sfx.step();
+    // Stepping onto a beaten battle offers a refight (walk on to skip it).
+    if (isBattleTile(ch)) openPrebattle(battleKey(ch));
   } else if (isBattleTile(ch)) {
     openPrebattle(battleKey(ch));
   } else if (ch === '?') {
@@ -190,11 +202,22 @@ const zombieList = wave => wave.map(id => ZOMBIES[id].name).join(', ');
 
 function openPrebattle(key) {
   const def = BATTLES[key];
+  // A battle with `needs` (the Night Yard's boss) waits for those first.
+  const left = (def.needs || []).filter(k => !progress.beaten[k]);
+  if (left.length) {
+    const done = def.needs.length - left.length;
+    mapMsg = { text: `<b>${esc(def.name)}</b> won't come out yet: win every fight in the yard first (${done}/${def.needs.length} done).` };
+    sfx.click();
+    return;
+  }
   const waves = def.waves.map((w, i) => `${i + 1}) ${esc(zombieList(w))}`).join('<br>');
   const reward = def.unlock && !progress.owned[def.unlock] ? `<br>Reward: <b>${esc(PLANTS[def.unlock].name)}</b> joins your garden.` : '';
   const tag = def.boss ? ' <span class="t-boss">BOSS</span>' : def.rogue ? ' <span class="t-rogue">ROGUE (optional, tougher than the boss)</span>' : def.secret ? ' <span class="t-secret">SECRET</span>' : '';
   const area = areaText(def);
-  mapMsg = { battle: key, text: `<b>${esc(def.name)}</b>${tag}${area ? `<br><span class="dim">${area}</span>` : ''}<br>${waves}${reward}` };
+  // Refights (owner, 2026-12-19): any beaten battle can be fought again for
+  // REFIGHT_XP (half) of its XP.
+  const again = progress.beaten[key] ? `<br><span class="dim">Already won. Fight again for ${Math.round(REFIGHT_XP * 100)}% XP?</span>` : '';
+  mapMsg = { battle: key, text: `<b>${esc(def.name)}</b>${tag}${again}${area ? `<br><span class="dim">${area}</span>` : ''}<br>${waves}${reward}` };
   sfx.click();
 }
 

@@ -804,8 +804,10 @@ function winBattle() {
   B.phase = 'over';
   const first = !progress.beaten[B.key];
   progress.beaten[B.key] = true;
-  const bonus = Math.round(B.xp * TEAM_BONUS_XP);
-  const lines = [`+${B.xp} XP for every plant.`, `+${bonus} bonus XP for the plants that fought.`, ...shareXp(B.xp, bonus)];
+  // A refight (a battle won before) gives REFIGHT_XP (half) of the XP.
+  const xp = first ? B.xp : Math.round(B.xp * REFIGHT_XP);
+  const bonus = Math.round(xp * TEAM_BONUS_XP);
+  const lines = [`+${xp} XP for every plant${first ? '' : ' (refight: half XP)'}.`, `+${bonus} bonus XP for the plants that fought.`, ...shareXp(xp, bonus)];
   if (first && B.def.unlock && unlockPlant(B.def.unlock)) {
     lines.push(`${PLANTS[B.def.unlock].name} joined your garden!`);
     sfx.unlock();

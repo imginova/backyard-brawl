@@ -104,6 +104,7 @@ pre { margin: 0; font-family: var(--mono); }
 .t-pond { color: #3a7ac0; } .t-house { color: #b07a4a; } .t-hedge { color: #2a7a32; }
 .t-sus { color: #3a8f3c; }   /* the suspicious bush: just a little lighter than the hedge */
 .t-path { color: #8a7a52; } .t-short { color: #5a9a50; }
+.t-beaten { color: #7a6a62; }   /* a battle already won: step on it to fight again */
 .t-battle { color: var(--bad); font-weight: 600; } .t-boss { color: var(--c-foot); font-weight: 600; }
 .t-rogue { color: var(--c-rogue); font-weight: 600; } .t-secret { color: var(--c-garlic); font-weight: 600; }
 .t-sign { color: var(--sun); } .t-gate { color: var(--sun); font-weight: 600; }

@@ -76,26 +76,35 @@ const BATTLES = {
 //        one to read it). Visit them oldest first to open the crypt.
 // Its battles are 'n' + the tile ('n1', 'nB', ...), so they never clash
 // with the Lawn's in the save.
+//
+// The map branches (owner, 2026-12-19: "make the graveyard less linear"):
+// after battle 1 the path splits into a north route (2, 3, 5, 7) and a
+// south route (4, 6, 8, 9). Clear them in any order; each gets harder as
+// it goes. Both lead to the Disco Zombie, which only fights you once all
+// nine are beaten (`needs`). The map was 13 rows until then.
 // ======================================================================
 const NIGHT_MAP = [
   '########################################',
-  '#+"""""+"""""T""""""+""""""""""+**"""""#',
-  '#""?"""""""""""""+""""""""""""""*R*""""#',
-  '#L@:::::1::::::::2:::::::::3:::::::::::#',
-  '#""a"""""""+""""""""+""""""""""+""""":"#',
-  '#"""""T"""""""b""""""""T"""""""+"""""::#',
-  '#":::::::6::::::::::5::::::::::4:::::::#',
-  '#":""+""""""+"""""c""""""+"""""""T"""""#',
-  '#":?""""T""""""""""""""d"""""""+"""""""#',
-  '#"::::7::::::::8::::::::9:::::B:::::G""#',
-  '#========x=============================#',
-  '#""+"""".S.""+"""""+"""""+"""""+"""""+"#',
+  '#"""""""""""""+""""""""""""T""""**R**""#',
+  '#""+"""""a""""""""""+""""""""""""*:*"""#',
+  '#""""":::::2:::::3::::::5::::::7:::::""#',
+  '#"+""":""""""""""""""""""""c"""""""":"+#',
+  '#""""":"""""+"""""+"""""""""""T""""":""#',
+  '#""?"":"""""""""""""""""+""""""""""":""#',
+  '#L@:1::"""""""""""""""""""""""""""""B:G#',
+  '#""""":"""""""T""""""+""""""+""""""":""#',
+  '#""""":b""+""""""""""""""""""""""+"":""#',
+  '#""T"":"""""""""""""d""""""""""""""":"T#',
+  '#""""":::::4:::::6::::::8::::::9:::::""#',
+  '#""+""""""""""+""""":?""""""+"""""+""""#',
+  '#===================x==================#',
+  '#"""+"""""+""""+""".S."""+""""+"""""+""#',
   '########################################',
 ];
 
 const NIGHT_SIGNS = {
-  '2,3': 'THE NIGHT YARD. Some fights here are at NIGHT (less sun each round), some have GRAVES (break them before the last wave, or more zombies climb out), and one has HAIL. Mushrooms grow well in the dark...',
-  '8,3': 'An old story: a flame sleeps in the crypt, waiting for someone who pays respects to the four old graves in order, from the oldest to the newest.',
+  '6,3': 'THE NIGHT YARD. The path splits ahead: take either way first, but the Disco Zombie only comes out once every fight in the yard is won. Some fights are at NIGHT (less sun each round), some have GRAVES (break them before the last wave, or more zombies climb out), and one has HAIL.',
+  '12,21': 'An old story: a flame sleeps in the crypt, waiting for someone who pays respects to the four old graves in order, from the oldest to the newest.',
 };
 
 // The puzzle graves: what each one says, and the right order (oldest first).
@@ -120,8 +129,10 @@ Object.assign(BATTLES, {
   'n6': { name: 'Huddle', waves: [['footballer', 'basic', 'skeleton'], ['footballer', 'flag', 'newspaper']] },
   'n7': { name: 'Tombstone Row', graves: true, waves: [['newspaper', 'newspaper', 'skeleton'], ['footballer', 'skeleton', 'flag']] },
   'n8': { name: 'Midnight', night: true, waves: [['cone', 'footballer', 'basic'], ['newspaper', 'footballer', 'skeleton']], unlock: 'blockbuster' },
-  'n9': { name: 'Last Dance', graves: true, waves: [['flag', 'newspaper', 'skeleton'], ['footballer', 'skeleton', 'flag']] },
-  'nB': { name: 'Disco Zombie', boss: true, night: true, waves: [['disco']] },
+  'n9': { name: 'Last Dance', graves: true, waves: [['flag', 'newspaper', 'skeleton'], ['footballer', 'skeleton', 'basic']] },
+  // `needs`: battles that must be beaten before this one will fight.
+  'nB': { name: 'Disco Zombie', boss: true, night: true, waves: [['disco']],
+          needs: ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9'] },
   'nR': { name: 'Rogue Peconalith', optional: true, rogue: true, hail: true, waves: [['newspaper', 'roguepeco', 'newspaper']], unlock: 'peconalith' },
   'nS': { name: 'The Crypt', optional: true, secret: true, night: true, graves: true,
           waves: [['skeleton', 'skeleton', 'newspaper'], ['skeleton', 'skeleton', 'footballer'], ['skeleton', 'skeleton', 'skeleton', 'flag']], unlock: 'torchwood' },
