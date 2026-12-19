@@ -86,9 +86,10 @@ const MOVES = {
                    else if (a.hp < a.maxHp) heal(a, a.maxHp);
                    else addStatus(a, 'power', 2);
                  }) },
-  smite:       { name: 'Smite', desc: 'Removes one enemy, whatever its health. Bosses and rogue plants are immune.', target: 'foe', sun: 200, once: true,
-                 ok: (u, t) => !isBig(t),
-                 use: (u, t) => { say(`${t.name} is smitten by the sun!`); t.hp = 0; wilt(t); } },
+  // Smite used to remove one enemy whatever its health (bosses and rogues
+  // were immune). Since 2026-12-19 it's a 34-power hit instead (owner), so
+  // it works on everyone. Solar Blaze's attack is 18: 34 x 18 / 5 = 122.
+  smite:       { name: 'Smite', desc: 'A huge blast of sunlight at one enemy.', target: 'foe', power: 34, type: 'fire', sun: 200, once: true },
   flame_shift: { name: 'Flame shift', desc: 'Turn into Solar Blaze (40 HP, 18 attack, 15 speed): can\'t heal, but every attack burns for 2 turns. Use it again to shift back.',
                  target: 'none', sun: 50, use: u => flameShift(u) },
 
@@ -280,8 +281,8 @@ const STARTERS = ['peashooter', 'sunflower', 'walnut'];
 // ---- Zombies -----------------------------------------------------------
 // armor soaks damage before HP (cones, buckets, helmets). `bare` is the
 // zombie whose drawing to use once the armor is gone. `xp` is what
-// beating it is worth. `boss` and `rogue` make them immune to Smite and
-// resist Choke and Drag down.
+// beating it is worth. `boss` and `rogue` make them resist Choke and
+// Drag down.
 // The three basic zombies (Zombie, Conehead, Buckethead) went from 80 to
 // 65 HP on 2026-11-24 (owner's request).
 // Every zombie's XP was cut to about 55% the same day, so plants reach the
