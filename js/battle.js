@@ -297,9 +297,11 @@ function hit(src, t, power, o = {}) {
   //   Heavy (Squash): only half of a blunt hit goes into the armor.
   //   Armor buster (Block buster): its damage counts 1.5x against armor
   //   (Demolish: 2x), and a quarter of what it breaks becomes its shield.
+  //   Graves are nothing but armor (owner, 2026-12-20): every hit, even a
+  //   piercing or Heavy one, goes into it, and nothing goes past it.
   let toHp = left, soaked = 0;
-  if (t.armor > 0 && left > 0 && !o.pierce) {
-    const part = has(src, 'heavy') && type === 'blunt' ? left / 2 : left;
+  if (t.armor > 0 && left > 0 && (!o.pierce || t.grave)) {
+    const part = has(src, 'heavy') && type === 'blunt' && !t.grave ? left / 2 : left;
     const bust = has(src, 'armorBuster') ? (o.bust || ARMOR_BUST_MULT) : 1;
     soaked = Math.min(t.armor, Math.round(part * bust));
     t.armor -= soaked;
@@ -307,6 +309,7 @@ function hit(src, t, power, o = {}) {
     const keep = bust > 1 ? Math.round(soaked * ARMOR_BUST_KEEP) : 0;
     if (keep > 0 && !src.down) { src.armor += keep; src.armorMax = Math.max(src.armorMax, src.armor); src.armorBroken = false; }
   }
+  if (t.grave) toHp = 0;
   t.hp -= toHp;
   if (has(t, 'swarm')) syncPuffs(t);
   t.flash = true;
@@ -355,8 +358,20 @@ function flushTally(only) {
   }
 }
 
+// A unit's health for moves that take a share of it (Acid spit, Explode):
+// a grave's health is its armor.
+const healthOf = u => (u.grave ? u.armor : u.hp);
+
 function loseHp(u, n, why) {
   if (u.down || n <= 0) return;
+  // A grave has no HP to lose: it comes off its armor instead.
+  if (u.grave) {
+    u.armor = Math.max(0, u.armor - n);
+    u.flash = true;
+    say(`${u.name} loses ${n} ${armorName(u)} ${why}.`);
+    armorCheck(u);
+    return;
+  }
   u.hp -= n;
   u.flash = true;
   if (has(u, 'swarm')) syncPuffs(u);
@@ -369,6 +384,8 @@ function armorCheck(t) {
     t.armor = 0;
     t.armorBroken = true;
     flushTally(t);
+    // A grave is only armor, so it falls when the armor is gone.
+    if (t.grave) { say(`${t.name} crumbles!`); wilt(t); return; }
     say(t.plant ? `${t.name}'s shield is gone.` : `${t.name}'s ${armorName(t)} breaks!`);
     // Newspaper Zombie's Rage: Power and more speed for the rest of the battle.
     if (has(t, 'rage') && !t.enraged) {

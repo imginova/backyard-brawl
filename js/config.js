@@ -104,7 +104,7 @@ const DANCER_MAX = 3;
 
 // ---- Area effects (some world 2 battles have them) -----------------------
 const NIGHT_SUN_CUT = 10;  // Night: the round's sun is 10 lower (15 -> 5)
-const GRAVE_HP = 100;      // Graves: each of the 2 graves has 100 HP
+const GRAVE_HP = 100;      // Graves: each of the 2 graves is 100 armor ("stone"), with no HP behind it
 const GRAVE_SPAWN = 2;     // ...and if any are still up when the last wave comes, 2 extra zombies join it
 // Hail: a 1-power sharp ice hit (from attack 10, so 2 damage) to every
 // non-ice unit at the end of each round. Armor soaks it like any hit.

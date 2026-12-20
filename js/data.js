@@ -127,7 +127,7 @@ const MOVES = {
                    u.armed = false;
                    livingFoes(u).forEach(t => {
                      hit(u, t, 15, { type: 'explosion' });
-                     if (!t.down) loseHp(t, Math.round(t.hp * EXPLODE_TAKE), 'from the blast');
+                     if (!t.down) loseHp(t, Math.round(healthOf(t) * EXPLODE_TAKE), 'from the blast');
                    });
                  } },
   spudow:      { name: 'Spudow', desc: 'An explosion that goes through armor.', target: 'foe', power: 10, type: 'explosion', pierce: true, sun: 75, cd: 2 },
@@ -149,7 +149,7 @@ const MOVES = {
   // Goes straight through armor, and works on bosses and rogues too
   // (owner's choice). It still counts as a hit for Taste test.
   acid_spit:   { name: 'Acid spit', desc: 'Melts away half of the enemy\'s remaining HP, straight through armor.', target: 'foe', sun: 50, cd: 2,
-                 use: (u, t) => { loseHp(t, Math.max(1, Math.floor(t.hp / 2)), 'to acid'); tasted(u, t); } },
+                 use: (u, t) => { loseHp(t, Math.max(1, Math.floor(healthOf(t) / 2)), 'to acid'); tasted(u, t); } },
   double_bite: { name: 'Double bite', desc: 'Two bites. The second one already gets Taste test from the first.', target: 'foe', power: 6, hits: 2, type: 'sharp', contact: true, sun: 50, cd: 3 },
   // The spikes hit at the end of each of the ENEMY's next 3 turns
   // (endTurn in battle.js). They don't count for Taste test.
@@ -483,6 +483,9 @@ const ZOMBIES = {
               desc: 'A wild Peconalith, stronger than the boss. Its Idol keeps its zombies coming back, so bring it down first. Beat it to have it join you.' },
   // Graves (an area effect): they stand on the zombies' side, never act,
   // and can be attacked. See GRAVE_HP / GRAVE_SPAWN in config.js.
-  grave:    { name: 'Grave', color: 'c-grave', hp: GRAVE_HP, atk: 0, spd: 0, moves: [], xp: 4, grave: true,
-              desc: 'A grave. If any are still standing when the last wave comes, 2 more zombies climb out.' },
+  // A grave's health is all armor (owner, 2026-12-20): `hp: 1` only keeps
+  // it standing; hits never reach it, and the grave falls when its stone
+  // (armor) is gone (see hit() and armorCheck() in battle.js).
+  grave:    { name: 'Grave', color: 'c-grave', hp: 1, armor: GRAVE_HP, armorName: 'stone', atk: 0, spd: 0, moves: [], xp: 4, grave: true,
+              desc: 'A grave: 100 stone (armor) and nothing else. Every hit wears the stone down, piercing ones too. If any are still standing when the last wave comes, 2 more zombies climb out.' },
 };
