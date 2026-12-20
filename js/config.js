@@ -44,6 +44,9 @@ const xpToNext = lvl => 20 + 15 * lvl;
 // bonus: 0.25 = 25% more (owner, 2026-11-24: "bonus exp to everyone in the
 // battle").
 const TEAM_BONUS_XP = 0.25;
+// Refights: a battle you've already won can be fought again (step onto
+// it on the map) for this share of its XP (owner, 2026-12-19: half).
+const REFIGHT_XP = 0.5;
 // A newly unlocked plant joins this many levels below your best plant,
 // so it isn't stuck at level 1 while everyone else is level 5. It was 1;
 // it's 0 since 2026-11-24, so plants found late still reach the level cap
