@@ -390,9 +390,11 @@ const PLANTS = {
   // ===== World 2 (the Night Yard) =====
   // `shroom: true` marks mushrooms (for Shroom boost). `maxMoves` is how
   // many moves the plant can bring (normally MAX_MOVES).
-  // Attack 6: the sheet had 3; the owner doubled it on 2026-12-20.
+  // Attack 3, as on the sheet. It was 6 for a day (2026-12-20); a bot test
+  // showed Puff shroom was already the second-best plant at 3, so the owner
+  // put it back.
   puffshroom: {
-    name: 'Puff shroom', color: 'c-puff', hp: PUFF_HP, atk: 6, spd: 7, shroom: true, maxMoves: 3,
+    name: 'Puff shroom', color: 'c-puff', hp: PUFF_HP, atk: 3, spd: 7, shroom: true, maxMoves: 3,
     passive: { name: 'Swarm', desc: 'Starts with 3 puffs (20 HP each, one shared health bar) and gains one more after each of its turns. Every puff uses its damaging moves, all on the same target.', swarm: true },
     // Only 3 moves, and no third move or level 8 move (owner).
     learn: [[1, 'puff'], [1, 'shroom_shield'], [3, 'big_puff'], [6, 'guard'], [10, 'swarm']],
