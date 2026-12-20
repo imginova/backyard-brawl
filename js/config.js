@@ -18,6 +18,8 @@ const SUNNY_SUN = 25;    // Sunflower's "Sunny" ability: extra sun on each of it
 const WAIT_SUN = 15;     // "Soak up sun" (skipping a turn) gives this much
 const SUN_MAX = 999;     // the counter never goes above this
 
+const SAVE_FILES = 5;    // save files (owner, 2026-12-20); see save.js
+
 // ---- Team, moves and levels -------------------------------------------
 const MAX_TEAM = 5;      // plants you can bring into a battle
 const MAX_MOVES = 4;     // moves a plant can have equipped at once
@@ -105,7 +107,7 @@ const DANCER_MAX = 3;
 // ---- Area effects (some world 2 battles have them) -----------------------
 const NIGHT_SUN_CUT = 10;  // Night: the round's sun is 10 lower (15 -> 5)
 const GRAVE_HP = 100;      // Graves: each of the 2 graves is 100 armor ("stone"), with no HP behind it
-const GRAVE_SPAWN = 2;     // ...and if any are still up when the last wave comes, 2 extra zombies join it
+// (Any grave still standing when the last wave comes turns into a zombie: spawnWave in battle.js.)
 // Hail: a 1-power sharp ice hit (from attack 10, so 2 damage) to every
 // non-ice unit at the end of each round. Armor soaks it like any hit.
 const HAIL_POWER = 1;

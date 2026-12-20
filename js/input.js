@@ -10,7 +10,21 @@
 
 // ---- Title ----
 $('btnContinue').onclick = () => { sfx.click(); goMap(); };
-$('btnNew').onclick = () => { sfx.click(); newGame(); };
+$('btnFiles').onclick = () => { sfx.click(); goFiles(); };
+
+// ---- Save files ----
+$('btnFilesBack').onclick = () => { sfx.click(); goTitle(); };
+$('f-list').onclick = e => {
+  const play = e.target.closest('[data-play]');
+  const fresh = e.target.closest('[data-new]');
+  sfx.click();
+  if (play) playFile(Number(play.dataset.play));
+  else if (fresh) askNewGame(Number(fresh.dataset.new));
+};
+// Picking Normal or Random shows or hides the random options.
+document.querySelectorAll('input[name="mode"]').forEach(r => { r.onchange = renderFiles; });
+$('btnStart').onclick = () => { sfx.click(); startNewGame(); };
+$('btnNewCancel').onclick = () => { sfx.click(); newFor = 0; renderFiles(); };
 document.querySelectorAll('.btnHelp').forEach(b => { b.onclick = () => showHowto(true); });
 $('btnHowtoClose').onclick = () => showHowto(false);
 document.querySelectorAll('.btnMute').forEach(b => {
@@ -145,6 +159,8 @@ document.addEventListener('keydown', e => {
     else if (key === 'Enter' && mapMsg) { if (mapMsg.battle) fight(); else { mapMsg = null; renderMap(); } }
     else if (key === 'Escape' && mapMsg) { mapMsg = null; renderMap(); }
     else if (key === 't') goTeam();
+  } else if (currentScreen === 'files') {
+    if (key === 'Escape') goTitle();
   } else if (currentScreen === 'team') {
     if (key === 'Escape' || key === 't') goMap();
   } else if (currentScreen === 'battle' && B) {

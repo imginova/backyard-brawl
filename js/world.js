@@ -103,7 +103,7 @@ const NIGHT_MAP = [
 ];
 
 const NIGHT_SIGNS = {
-  '6,3': 'THE NIGHT YARD. The path splits ahead: take either way first, but the Disco Zombie only comes out once every fight in the yard is won. Some fights are at NIGHT (less sun each round), some have GRAVES (break them before the last wave, or more zombies climb out), and one has HAIL.',
+  '6,3': 'THE NIGHT YARD. The path splits ahead: take either way first, but the Disco Zombie only comes out once every fight in the yard is won. Some fights are at NIGHT (less sun each round), some have GRAVES (break them before the last wave, or each one turns into a zombie), and one has HAIL.',
   '12,21': 'An old story: a flame sleeps in the crypt, waiting for someone who pays respects to the four old graves in order, from the oldest to the newest.',
 };
 

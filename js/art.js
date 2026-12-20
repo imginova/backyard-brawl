@@ -559,7 +559,7 @@ const BARE = { cone: 'basic', bucket: 'basic', football: 'footballBare', footbal
 
 // spriteKey(u): which drawing a battle unit uses right now.
 function spriteKey(u) {
-  if (u.blaze) return 'solarblaze';
+  if (u.blaze && u.id === 'sunflower') return 'solarblaze';   // other plants keep their own drawing
   if (u.id === 'sunshroom') return ['sunshroomS', 'sunshroom', 'sunshroomL'][u.stage];
   if (BARE[u.id] && u.armorMax > 0 && u.armor <= 0) return BARE[u.id];
   return u.id;

@@ -28,16 +28,22 @@ function baseUnit(o) {
     // World 2: extra lives, puffs lent by Shroom shield, Sun shroom's growth
     // stage, Newspaper's rage and the uses left of moves like Holo spore.
     lives: 0, puffRiders: 0, stage: 0, stageTurns: 0, enraged: false, usesLeft: {},
+    // Swarm's HP per puff, Growth's starting stats, and Flame shift's forms.
+    puffHp: 0, growBase: null, blazeForm: null, unblazed: null,
   }, o);
 }
 
 function makePlant(id) {
-  const d = PLANTS[id];
+  const d = plantDef(id);   // its random kit in Random mode (random.js)
   const own = progress.owned[id];
-  // Puff shroom's health bar holds all its puffs: 3 puffs = 60 HP.
-  const hp = has({ def: d }, 'swarm') ? PUFF_HP * PUFF_START : d.hp;
+  // Swarm (Puff shroom): the health bar holds all its puffs, each with the
+  // plant's HP (20 for Puff shroom), so 3 puffs = 60 HP. `puffHp` is one puff.
+  const swarm = has({ def: d }, 'swarm');
+  const hp = swarm ? d.hp * PUFF_START : d.hp;
+  // growBase: the stats Growth grows from (its stage 1 stats).
   return baseUnit({ id, side: 'ally', plant: true, def: d, name: d.name, lvl: own ? own.lvl : 1,
-    hp, atk: d.atk, spd: d.spd, armor: 0, moves: equipped(id) });
+    hp, atk: d.atk, spd: d.spd, armor: 0, moves: equipped(id),
+    puffHp: swarm ? d.hp : 0, growBase: { hp: d.hp, atk: d.atk } });
 }
 
 function makeZombie(id) {
@@ -49,8 +55,8 @@ function makeZombie(id) {
 }
 
 // ---- Small lookups ------------------------------------------------------
-// A unit's ability. Sunflower's changes in Solar Blaze form.
-const passiveOf = u => (u.blaze ? u.def.blaze.passive : u.def.passive) || {};
+// A unit's ability. It changes in a blazing form (Flame shift).
+const passiveOf = u => (u.blaze ? u.blazeForm.passive : u.def.passive) || {};
 const has = (u, flag) => !!passiveOf(u)[flag];
 const isBig = t => t.boss || t.rogue;   // bosses and rogue plants
 // alliesOf: the unit's own side (living only, unless withDown is true).
@@ -63,8 +69,8 @@ const speedOf = u => u.spd * (u.st.slow ? SLOW_MULT : 1) * (u.st.fast ? FAST_MUL
 const debuffCount = t => DEBUFFS.filter(k => t.st[k]).length;
 const buffCount = t => Object.keys(t.st).filter(k => !STATUS[k].bad).length + (t.enraged ? 1 : 0);
 const armorName = t => t.def.armorName || ({ cone: 'cone', bucket: 'bucket', football: 'helmet' }[t.id] || 'shield');
-// Puff shroom: how many puffs are left (a damaged puff still counts).
-const puffCount = u => Math.max(0, Math.ceil(u.hp / PUFF_HP));
+// Swarm: how many puffs are left (a damaged puff still counts).
+const puffCount = u => Math.max(0, Math.ceil(u.hp / (u.puffHp || PUFF_HP)));
 // The move a unit really uses (Revival blessing is Smite in Solar Blaze form).
 function moveFor(u, id) {
   const mv = MOVES[id];
@@ -102,7 +108,7 @@ function startBattle(key) {
   // Area effects (world 2): say which ones this battle has.
   if (def.night) say(`It's night: only ${SUN_INCOME - NIGHT_SUN_CUT} sun a round.`);
   if (def.hail) say('Hail is falling: everyone but ice takes a little damage every round.');
-  if (def.graves) say('Graves stand among the zombies. Break them before the last wave, or more zombies climb out!');
+  if (def.graves) say('Graves stand among the zombies. Break them before the last wave, or they turn into zombies!');
   spawnWave(0);
   show('battle');
   render();
@@ -111,13 +117,16 @@ function startBattle(key) {
 
 function spawnWave(i) {
   // Graves stay from wave to wave; the first wave brings 2 of them.
-  const graves = i === 0 && B.def.graves ? [makeZombie('grave'), makeZombie('grave')] : B.foes.filter(z => z.grave && !z.down);
+  let graves = i === 0 && B.def.graves ? [makeZombie('grave'), makeZombie('grave')] : B.foes.filter(z => z.grave && !z.down);
   const wave = B.def.waves[i].map(makeZombie);
-  // Graves still standing when the last wave comes: more zombies climb out.
+  // Graves still standing when the last wave comes: each one turns into a
+  // random Zombie, Conehead or Buckethead, right where it stood (owner,
+  // 2026-12-20: "the grave didn't turn into a zombie"; before that the
+  // graves stayed and 2 extra zombies joined).
   const last = i === B.def.waves.length - 1;
   if (B.def.graves && last && B.def.waves.length > 1 && graves.length) {
-    say(`${GRAVE_SPAWN} zombies climb out of the graves!`);
-    for (let n = 0; n < GRAVE_SPAWN; n++) wave.push(makeZombie(pick(['basic', 'cone', 'bucket'])));
+    say(`${graves.length === 1 ? 'A zombie climbs' : `${graves.length} zombies climb`} out of the graves!`);
+    graves = graves.map(() => makeZombie(pick(['basic', 'cone', 'bucket'])));
   }
   B.foes = [...graves, ...wave];
   // Football Zombie's Charge: it goes first in its first round.
@@ -234,9 +243,9 @@ function endTurn(u) {
       hit(u.spikedBy, u, SPIKE_POWER, { type: 'sharp', noTaste: true, reaction: true });
       flushTally(u);
     }
-    // Puff shroom gains a puff after each of its turns.
+    // Swarm (Puff shroom) gains a puff after each of its turns.
     if (has(u, 'swarm') && !u.down) {
-      u.hp += PUFF_HP; u.maxHp += PUFF_HP;
+      u.hp += u.puffHp; u.maxHp += u.puffHp;
       say(`A new puff joins ${u.name} (${puffCount(u)} puffs).`);
     }
     // Sun shroom grows after 2 of its turns at a stage.
@@ -282,7 +291,9 @@ function hit(src, t, power, o = {}) {
   d = Math.max(1, Math.round(d));
 
   // Remember mines before the damage: if the target wilts, they still go off.
-  const ownMine = t.armed && has(t, 'mine');
+  // Anyone armed (Re-arm works for every plant in Random mode) blows up;
+  // only the Armed ability arms a plant by itself each wave.
+  const ownMine = t.armed;
   const lentMine = o.contact && t.st.armed ? t.mineBy : null;
 
   // Puff shroom's Guard wall takes hits for any plant first (not piercing ones).
@@ -398,43 +409,67 @@ function armorCheck(t) {
   }
 }
 
-// Puff shroom: its max HP is 20 per puff left, so a popped puff takes
+// Swarm: max HP is one puff's HP per puff left, so a popped puff takes
 // its share of max HP with it (healing only fixes the damaged puff).
 function syncPuffs(u) {
-  u.maxHp = Math.max(1, puffCount(u)) * PUFF_HP;
+  u.maxHp = Math.max(1, puffCount(u)) * u.puffHp;
 }
 
-// Shroom shield: one puff leaves Puff shroom to ride with an ally.
+// The moves made for one ability work for any plant (owner, 2026-12-20,
+// for Random mode). Without Swarm, "one puff" is 20% of max HP.
+const puffShare = u => (has(u, 'swarm') ? u.puffHp : Math.round(u.maxHp * 0.2));
+// Shroom shield and Guard need more than one puff's worth of HP.
+const canSparePuff = u => (u.hp > puffShare(u) ? '' : (has(u, 'swarm') ? 'needs 2 puffs' : 'too little HP'));
+
+// Shroom shield: one puff (or 20% of max HP) rides with an ally.
 function lendPuff(u, t) {
-  u.hp -= PUFF_HP;
-  syncPuffs(u);
+  u.hp -= puffShare(u);
+  if (has(u, 'swarm')) syncPuffs(u);
   addArmor(t, PUFF_SHIELD);
   t.puffRiders++;
   say(`A puff rides with ${t.name}.`);
 }
 
-// Guard: every puff but one becomes one shared wall for the team.
+// Guard: every puff but one (or all HP above 20% of max) becomes one
+// shared wall for the team.
 function puffGuard(u) {
-  const wall = u.hp - PUFF_HP;
-  u.hp = PUFF_HP; u.maxHp = PUFF_HP;
+  const keep = puffShare(u);
+  const wall = u.hp - keep;
+  u.hp = keep;
+  if (has(u, 'swarm')) u.maxHp = keep;
   B.wall += wall;
-  say(`The puffs form a ${wall} HP wall in front of the team!`);
+  say(`${u.name} forms a ${wall} HP wall in front of the team!`);
 }
 
-// Sun shroom grows (or shrinks) to a stage. Growing adds the new max HP
-// on top of its HP; shrinking only trims HP down to the smaller max.
+// Growth grows (or shrinks) a plant to a stage, by Sun shroom's steps:
+// 30 -> 50 -> 100 HP is x1, x1.67, x3.33 of its stage 1 HP (`growBase`),
+// and 4 -> 7 attack is x1.75 at max. Growing adds the new max HP on top
+// of its HP; shrinking only trims HP down to the smaller max.
 function growTo(u, stage) {
-  const s = SUN_STAGES[stage];
-  const gain = s.hp - u.maxHp;
+  const s = SUN_STAGES[stage], first = SUN_STAGES[0];
+  const maxHp = Math.round(u.growBase.hp * s.hp / first.hp);
+  const gain = maxHp - u.maxHp;
   u.stage = stage; u.stageTurns = 0;
-  u.maxHp = s.hp; u.atk = s.atk;
+  u.maxHp = maxHp; u.atk = Math.round(u.growBase.atk * s.atk / first.atk);
   u.hp = gain > 0 ? u.hp + gain : Math.min(u.hp, u.maxHp);
   say(gain > 0 ? `${u.name} grows! (stage ${stage + 1})` : `${u.name} shrinks back to stage 1.`);
 }
 
+// Sunny spores and Growing heal follow the growth stage; a plant without
+// Growth uses the middle stage.
+const sunStage = u => SUN_STAGES[has(u, 'growth') ? u.stage : 1];
+
+// Size sacrifice: with Growth, 10 power (20 at max) and shrink back.
+// Without it: 15 power, and the plant gives up a third of its HP.
 function sizeSacrifice(u, t) {
-  hit(u, t, u.stage === 2 ? 20 : 10, { type: 'spore' });
-  growTo(u, 0);
+  if (has(u, 'growth')) {
+    hit(u, t, u.stage === 2 ? 20 : 10, { type: 'spore' });
+    growTo(u, 0);
+    return;
+  }
+  hit(u, t, 15, { type: 'spore' });
+  const cost = Math.floor(u.hp / 3);
+  if (cost > 0 && !u.down) { u.hp -= cost; say(`${u.name} gives up ${cost} HP.`); }
 }
 
 // Holo spore: a random plant without an extra life gets one.
@@ -593,13 +628,29 @@ function plague(u, t) {
   });
 }
 
+// Flame shift: into a blazing form and back, keeping the same share of HP.
+// Sunflower turns into its own Solar Blaze. Any other plant (Random mode)
+// gets a blazing form of itself: half HP, double attack, 1.5x speed, with
+// Solar Blaze's ability. Shifting back restores the stats it had before.
 function flameShift(u) {
   const part = u.hp / u.maxHp;
-  u.blaze = !u.blaze;
-  const s = u.blaze ? u.def.blaze : u.def;
-  u.name = s.name; u.maxHp = s.hp; u.atk = s.atk; u.spd = s.spd;
+  const name = u.name;
+  if (!u.blaze) {
+    u.unblazed = { name: u.name, maxHp: u.maxHp, atk: u.atk, spd: u.spd };
+    u.blazeForm = u.def.blaze || {
+      name: `Blazing ${u.name}`, color: PLANTS.sunflower.blaze.color, passive: PLANTS.sunflower.blaze.passive,
+      hp: Math.max(1, Math.round(u.maxHp * 0.5)), atk: u.atk * 2, spd: Math.round(u.spd * 1.5),
+    };
+    const s = u.blazeForm;
+    u.blaze = true;
+    u.name = s.name; u.maxHp = s.hp; u.atk = s.atk; u.spd = s.spd;
+  } else {
+    const s = u.unblazed;
+    u.blaze = false;
+    u.name = s.name; u.maxHp = s.maxHp; u.atk = s.atk; u.spd = s.spd;
+  }
   u.hp = Math.max(1, Math.round(u.maxHp * part));
-  say(u.blaze ? 'Sunflower bursts into Solar Blaze!' : 'Solar Blaze cools back into Sunflower.');
+  say(u.blaze ? `${name} bursts into ${u.name}!` : `${name} cools back into ${u.name}.`);
 }
 
 // How many uses a per-battle move (`uses`, like Holo spore) has left.
@@ -825,8 +876,10 @@ function winBattle() {
   const xp = first ? B.xp : Math.round(B.xp * REFIGHT_XP);
   const bonus = Math.round(xp * TEAM_BONUS_XP);
   const lines = [`+${xp} XP for every plant${first ? '' : ' (refight: half XP)'}.`, `+${bonus} bonus XP for the plants that fought.`, ...shareXp(xp, bonus)];
-  if (first && B.def.unlock && unlockPlant(B.def.unlock)) {
-    lines.push(`${PLANTS[B.def.unlock].name} joined your garden!`);
+  // The plant this battle gives (shuffled in Random mode).
+  const reward = rewardFor(B.key);
+  if (first && reward && unlockPlant(reward)) {
+    lines.push(`${PLANTS[reward].name} joined your garden!`);
     sfx.unlock();
   } else sfx.win();
   saveProgress();

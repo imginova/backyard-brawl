@@ -21,6 +21,7 @@
 
   Screens (only one is visible at a time; the others are `hidden`):
     #scr-title    title screen
+    #scr-files    the 5 save files, and starting a new game (Normal or Random)
     #scr-map      the map you walk around (the Lawn or the Night Yard)
     #scr-team     choose your team and their moves
     #scr-battle   a fight
@@ -40,9 +41,38 @@
     <p class="dim small">Free fan game. Not affiliated with PopCap Games or Electronic Arts.</p>
     <div class="menu">
       <button id="btnContinue" hidden>Continue</button>
-      <button id="btnNew">New game</button>
+      <button id="btnFiles">Save files / New game</button>
       <button class="btnHelp">How to play</button>
       <button class="btnMute">Sound: on</button>
+    </div>
+  </section>
+
+  <!-- ===== Save files ===== -->
+  <section id="scr-files" class="screen" hidden>
+    <header class="topbar">
+      <span class="area">SAVE FILES</span>
+      <span class="spacer"></span>
+      <button id="btnFilesBack">Back (Esc)</button>
+    </header>
+    <div id="f-list" class="files"></div>
+    <!-- Shown after "New game" on a file: pick Normal or Random. -->
+    <div id="f-new" class="newgame" hidden>
+      <h3 id="f-newTitle"></h3>
+      <div class="row"><b>Mode:</b>
+        <label><input type="radio" name="mode" value="normal" checked> Normal</label>
+        <label><input type="radio" name="mode" value="random"> Random</label>
+      </div>
+      <div id="f-random" class="randopts" hidden>
+        <div><b>Random unlocks:</b>
+          <label><input type="radio" name="unlocks" value="off"> Off</label>
+          <label><input type="radio" name="unlocks" value="rewards" checked> Battle rewards</label>
+          <label><input type="radio" name="unlocks" value="all"> All plants (random starters too)</label>
+        </div>
+        <div><label><input type="checkbox" id="f-moves" checked> <b>Random moves</b>: every plant learns random moves from all plants' moves</label></div>
+        <div><label><input type="checkbox" id="f-abilities" checked> <b>Random abilities</b>: the abilities are shuffled between the plants</label></div>
+      </div>
+      <div id="f-newMsg" class="dim"></div>
+      <div class="row"><button id="btnStart">Start</button> <button id="btnNewCancel">Cancel</button></div>
     </div>
   </section>
 
@@ -110,7 +140,8 @@
     <p><b>Sun:</b> the whole team shares one sun bank. You start with 50 and get 15 more every round; Sunflower makes 25 more on each of its turns. Basic attacks are free. "Soak up sun" (5) skips a turn for 15 sun.</p>
     <p><b>Damage</b> = the move's power x the plant's attack / 5. Armor and shields soak damage first, unless a move pierces. Damage types matter: Wal-nut takes less from blunt hits (but not from zombie bites, which are sharp), Squash's blunt hits get past half of an enemy's armor.</p>
     <p><b>Leveling:</b> winning a battle gives XP to every plant you own, even the ones on the bench, and the plants that fought get 25% bonus XP on top (losing gives none). Plants learn new moves at levels 3, 6, 8 and 10 (stats never change). On the Lawn plants can reach level 6; reaching the Night Yard raises the limit to 10. Each plant brings 4 moves (Puff shroom 3); pick them on the Team screen (T). Plants heal fully after every battle.</p>
-    <p><b>The Night Yard:</b> beat the Lawn's boss and walk through its gate. After the first fight the path splits in two: take either way first, but the boss only comes out once every fight in the yard is won. Some fights there are at <b>night</b> (only 5 sun a round), some have <b>graves</b> (break them before the last wave, or more zombies climb out), and one has <b>hail</b> (a little damage to everyone each round). Right-click Big puff (or press and hold it on a phone) to switch between its two versions.</p>
+    <p><b>The Night Yard:</b> beat the Lawn's boss and walk through its gate. After the first fight the path splits in two: take either way first, but the boss only comes out once every fight in the yard is won. Some fights there are at <b>night</b> (only 5 sun a round), some have <b>graves</b> (break them before the last wave, or each one turns into a zombie), and one has <b>hail</b> (a little damage to everyone each round). Right-click Big puff (or press and hold it on a phone) to switch between its two versions.</p>
+    <p><b>Save files and Random mode:</b> there are 5 save files ("Save files / New game" on the title screen). A new game can be <b>Random</b>: shuffle which plants the battles give (or even your starting plants), give every plant random moves, and shuffle the abilities between plants. Moves made for one ability work for anyone. Check the Team screen to see what your plants got.</p>
     <p><b>Tip:</b> click any card in battle to see what it does.</p>
     <div class="row"><button id="btnHowtoClose">Close (Esc)</button></div>
   </div>
@@ -123,6 +154,7 @@
 <script src="js/world.js"></script>
 <script src="js/art.js"></script>
 <script src="js/sound.js"></script>
+<script src="js/random.js"></script>
 <script src="js/save.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/render.js"></script>
