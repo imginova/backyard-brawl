@@ -31,14 +31,16 @@
 // one gives a shuffled plant instead.
 const REWARD_BATTLES = Object.keys(BATTLES).filter(k => BATTLES[k].unlock);
 
-// Every move a plant can learn (the pool random moves are picked from).
-// Big puff's sun version comes with Big puff (right-click), so it isn't
-// in the pool on its own.
+// The pool random moves are picked from: every move a plant can learn,
+// plus every zombie move (owner, 2026-12-20). Big puff's sun version comes
+// with Big puff (right-click), so it isn't in the pool on its own.
 const PLANT_MOVES = [...new Set(Object.values(PLANTS).flatMap(p => p.learn.map(([, m]) => m)))];
+const ZOMBIE_MOVES = [...new Set(Object.values(ZOMBIES).flatMap(z => z.moves))].filter(m => !PLANT_MOVES.includes(m));
+const RANDOM_POOL = PLANT_MOVES.concat(ZOMBIE_MOVES);
 
 // Free, no-cooldown attacks. With random moves a plant's first move is
 // always one of these, so it can always attack.
-const BASIC_MOVES = PLANT_MOVES.filter(m => MOVES[m].power && !MOVES[m].sun && !MOVES[m].cd);
+const BASIC_MOVES = RANDOM_POOL.filter(m => MOVES[m].power && !MOVES[m].sun && !MOVES[m].cd);
 
 // rollRandom({ unlocks, moves, abilities }): the random choices for a
 // new file. Returns null for a normal game (everything off).
@@ -50,14 +52,20 @@ function rollRandom(opts) {
   const owners = shuffle(PLANT_ORDER.slice());
   PLANT_ORDER.forEach((id, i) => { r.ability[id] = r.abilities ? owners[i] : id; });
   // Moves: as many as the ability's owner learns, at the same levels.
-  // The first is a basic attack; the rest are any plant moves, no repeats.
+  // The first is a basic attack; the rest are any moves from the pool.
+  // No move is given out twice, to any plant (owner, 2026-12-20: "not
+  // include repeat moves"); the pool has more moves than all the plants
+  // learn together, so there are always enough.
   r.learn = {};
   if (r.moves) {
-    PLANT_ORDER.forEach(id => {
+    // Each plant's basic attack is set aside first, so none run out.
+    const basics = shuffle(BASIC_MOVES.slice());
+    const firsts = PLANT_ORDER.map((id, i) => basics[i] || pick(BASIC_MOVES));
+    const pool = shuffle(RANDOM_POOL.filter(m => !firsts.includes(m)));
+    PLANT_ORDER.forEach((id, n) => {
       const levels = PLANTS[r.ability[id]].learn.map(([at]) => at);
-      const first = pick(BASIC_MOVES);
-      const rest = shuffle(PLANT_MOVES.filter(m => m !== first)).slice(0, levels.length - 1);
-      r.learn[id] = levels.map((at, i) => [at, i === 0 ? first : rest[i - 1]]);
+      const rest = pool.splice(0, levels.length - 1);
+      r.learn[id] = levels.map((at, i) => [at, i === 0 ? firsts[n] : rest[i - 1]]);
     });
   }
   // Unlocks: 'rewards' shuffles the plants the battles give; 'all' also
