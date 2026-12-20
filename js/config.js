@@ -103,6 +103,9 @@ const SUN_GROW_TURNS = 2;  // turns at a stage before it grows
 // this many again. Calling 2 MORE every round (the first version) piled
 // them up so fast that a test bot almost never beat it.
 const DANCER_MAX = 3;
+// A plant with Back up (a zombie ability in Random mode) calls dancers that
+// fight for you, up to this many (owner, 2026-12-20).
+const ALLY_DANCER_MAX = 2;
 
 // ---- Area effects (some world 2 battles have them) -----------------------
 const NIGHT_SUN_CUT = 10;  // Night: the round's sun is 10 lower (15 -> 5)
@@ -112,6 +115,9 @@ const GRAVE_HP = 100;      // Graves: each of the 2 graves is 100 armor ("stone"
 // non-ice unit at the end of each round. Armor soaks it like any hit.
 const HAIL_POWER = 1;
 const HAIL_ATK = 10;
+// Newspaper Zombies are very weak to hail: it does this many times as much
+// to them, 10 a round instead of 2 (owner, 2026-12-20: "significantly weak").
+const HAIL_WEAK_MULT = 5;
 
 // ---- Rogue plants --------------------------------------------------------
 // Rogue plants are meant to be tougher than their area's boss (owner).

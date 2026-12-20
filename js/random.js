@@ -4,8 +4,10 @@
    A save file can be started in Random mode with three toggles:
      unlocks    'off', 'rewards' (the plant each battle gives is shuffled)
                 or 'all' (the 3 starting plants are random too)
-     moves      every plant learns random moves from all plants' moves
-     abilities  the abilities are shuffled: each goes to exactly one plant
+     moves      every plant learns random moves from all plants' (and
+                zombies') moves, no move given out twice
+     abilities  the abilities (plus 5 zombie ones) are shuffled: no plant
+                shares one, and a few are left out each game
    rollRandom() makes all those choices ONCE, when the file is started,
    and they're saved in the file (`progress.random`), so they never
    change while you play it.
@@ -42,14 +44,31 @@ const RANDOM_POOL = PLANT_MOVES.concat(ZOMBIE_MOVES);
 // always one of these, so it can always attack.
 const BASIC_MOVES = RANDOM_POOL.filter(m => MOVES[m].power && !MOVES[m].sun && !MOVES[m].cd);
 
+// Zombie abilities a plant can get with random abilities (owner,
+// 2026-12-20: "allow zombie abilities on plants"), keyed by the zombie
+// they come from, worded for a plant. Strong will and Idol aren't here:
+// Bonk Choy and Peconalith already bring them.
+//   Vault on a plant "jumps over armor" and Back up calls dancers that
+//   fight for you (the owner's choices); see doMove and nextRound.
+const ZOMBIE_ABILITIES = {
+  pole:       { name: 'Vault', desc: 'Its first hit in each wave vaults over armor: it goes straight through armor and shields.', vault: true },
+  footballer: { name: 'Charge', desc: 'It goes first in the first round of each wave, and its first attack in the wave does 1.25x damage.', charge: true },
+  newspaper:  { name: 'Rage', desc: 'When its shield breaks, it gets Power and speed 15 for the rest of the battle.', rage: true, rageSpd: 15 },
+  skeleton:   { name: 'Reanimate', desc: 'Has one extra life each battle: the first time it wilts, it gets right back up at full HP.', reanimate: true },
+  disco:      { name: 'Back up', desc: 'At the start of every round it calls Backup Dancers to fight for you, up to 2. They act on their own and don\'t count as plants.', backup: true },
+};
+
 // rollRandom({ unlocks, moves, abilities }): the random choices for a
 // new file. Returns null for a normal game (everything off).
 function rollRandom(opts) {
   const r = { unlocks: opts.unlocks || 'off', moves: !!opts.moves, abilities: !!opts.abilities };
   if (r.unlocks === 'off' && !r.moves && !r.abilities) return null;
-  // Abilities: shuffle which plant's ability each plant gets.
+  // Abilities: shuffle which ability each plant gets, from the plants'
+  // abilities plus the zombies' (owner, 2026-12-20). There are more
+  // abilities than plants, so each game a few are left out; none repeat.
+  // `r.ability[id]` is whose ability it is (a plant or a zombie id).
   r.ability = {};
-  const owners = shuffle(PLANT_ORDER.slice());
+  const owners = shuffle(PLANT_ORDER.concat(Object.keys(ZOMBIE_ABILITIES)));
   PLANT_ORDER.forEach((id, i) => { r.ability[id] = r.abilities ? owners[i] : id; });
   // Moves: as many as the ability's owner learns, at the same levels.
   // The first is a basic attack; the rest are any moves from the pool.
@@ -63,7 +82,8 @@ function rollRandom(opts) {
     const firsts = PLANT_ORDER.map((id, i) => basics[i] || pick(BASIC_MOVES));
     const pool = shuffle(RANDOM_POOL.filter(m => !firsts.includes(m)));
     PLANT_ORDER.forEach((id, n) => {
-      const levels = PLANTS[r.ability[id]].learn.map(([at]) => at);
+      // A zombie's ability has no move list, so the plant keeps its own levels.
+      const levels = (PLANTS[r.ability[id]] || PLANTS[id]).learn.map(([at]) => at);
       const rest = pool.splice(0, levels.length - 1);
       r.learn[id] = levels.map((at, i) => [at, i === 0 ? firsts[n] : rest[i - 1]]);
     });
@@ -100,7 +120,9 @@ function plantDef(id, prog = progress) {
   if (defCache.prog !== prog) defCache = { prog, defs: {} };
   if (defCache.defs[id]) return defCache.defs[id];
   const base = PLANTS[id];
-  const owner = PLANTS[r.ability[id] || id];
+  const zombie = ZOMBIE_ABILITIES[r.ability[id]];
+  // A zombie's ability keeps the plant's own move list and move count.
+  const owner = zombie ? { passive: zombie, learn: base.learn } : PLANTS[r.ability[id] || id];
   const d = Object.assign({}, base, {
     passive: owner.passive,
     maxMoves: owner.maxMoves,        // Swarm: 3
