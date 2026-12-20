@@ -43,7 +43,9 @@ function makePlant(id) {
   // growBase: the stats Growth grows from (its stage 1 stats).
   return baseUnit({ id, side: 'ally', plant: true, def: d, name: d.name, lvl: own ? own.lvl : 1,
     hp, atk: d.atk, spd: d.spd, armor: 0, moves: equipped(id),
-    puffHp: swarm ? d.hp : 0, growBase: { hp: d.hp, atk: d.atk } });
+    puffHp: swarm ? d.hp : 0, growBase: { hp: d.hp, atk: d.atk },
+    // Reanimate (a zombie ability, Random mode): one extra life each battle.
+    lives: has({ def: d }, 'reanimate') ? 1 : 0 });
 }
 
 function makeZombie(id) {
@@ -129,10 +131,13 @@ function spawnWave(i) {
     graves = graves.map(() => makeZombie(pick(['basic', 'cone', 'bucket'])));
   }
   B.foes = [...graves, ...wave];
-  // Football Zombie's Charge: it goes first in its first round.
-  B.foes.forEach(z => { if (has(z, 'charge')) { z.chargeReady = true; z.firstRounds = 1; } });
+  // Football Zombie's Charge: it goes first in its first round. A plant
+  // with Charge (Random mode) gets it again at the start of every wave.
+  [...B.foes, ...B.allies].forEach(z => { if (!z.down && has(z, 'charge')) { z.chargeReady = true; z.firstRounds = 1; } });
   // Potato Mine's Armed: armed again at the start of every wave.
   B.allies.forEach(a => { if (!a.down && has(a, 'mine')) a.armed = true; });
+  // Vault on a plant (Random mode): its first hit each wave goes through armor.
+  B.allies.forEach(a => { a.vaultReady = a.plant && has(a, 'vault'); });
 }
 
 function nextWave() {
@@ -157,11 +162,18 @@ function nextRound() {
     say(`Round ${B.round}: +${sun} sun.`);
   }
   // Disco Zombie's Back up: at the start of every round it calls dancers
-  // until it has DANCER_MAX of them again.
-  B.foes.filter(z => !z.down && has(z, 'backup')).forEach(z => {
-    const n = DANCER_MAX - B.foes.filter(d => d.id === 'dancer' && !d.down).length;
+  // until it has DANCER_MAX of them again. A plant with Back up (Random
+  // mode) calls dancers that fight for YOU, up to ALLY_DANCER_MAX.
+  [...B.foes, ...B.allies].filter(z => !z.down && has(z, 'backup')).forEach(z => {
+    const side = z.side === 'ally' ? B.allies : B.foes;
+    const max = z.side === 'ally' ? ALLY_DANCER_MAX : DANCER_MAX;
+    const n = max - side.filter(d => d.id === 'dancer' && !d.down).length;
     if (n <= 0) return;
-    for (let i = 0; i < n; i++) B.foes.push(makeZombie('dancer'));
+    for (let i = 0; i < n; i++) {
+      const d = makeZombie('dancer');
+      d.side = z.side;   // a plant's dancers are on the plants' side
+      side.push(d);
+    }
     say(`${z.name} calls ${n} backup dancer${n > 1 ? 's' : ''}!`);
   });
   // Graves never take a turn.
@@ -200,7 +212,9 @@ function startTurn(u) {
     flushTally();
     if (resolveEnd()) return;
   }
-  if (u.side === 'ally') {
+  // The player picks for plants; zombies, and dancers fighting for the
+  // plants (Back up in Random mode), act on their own.
+  if (u.plant) {
     B.phase = 'pick';   // now we wait for the player (input.js)
     render();
   } else {
@@ -217,7 +231,8 @@ function afterAction(u) {
 
 function resolveEnd() {
   if (B.over) return true;
-  if (B.allies.every(a => a.down)) { loseBattle(); return true; }
+  // You lose when every PLANT has wilted (your dancers don't count).
+  if (B.allies.every(a => a.down || !a.plant)) { loseBattle(); return true; }
   // A wave is over when every zombie is down; graves don't count.
   if (B.foes.every(z => z.down || z.grave)) {
     if (B.wave < B.def.waves.length - 1) nextWave();
@@ -500,7 +515,7 @@ const HAIL = { atk: HAIL_ATK, st: {}, def: {}, side: 'hail' };
 function hailStorm() {
   say('Hail pelts the battlefield!');
   [...B.allies, ...B.foes].filter(u => !u.down && !u.grave && !u.def.ice && !has(u, 'hailproof'))
-    .forEach(u => hit(HAIL, u, HAIL_POWER, { type: 'sharp', reaction: true }));
+    .forEach(u => hit(HAIL, u, HAIL_POWER, { type: 'sharp', reaction: true, mult: u.def.hailWeak ? HAIL_WEAK_MULT : 1 }));
   flushTally();
 }
 
@@ -709,6 +724,8 @@ function doMove(u, id, t) {
   // Fume shroom's Pierce: every attack goes through armor and shields.
   const o = { type: mv.type, contact: mv.contact, pierce: mv.pierce || has(u, 'pierceAll'), bust: mv.bust };
   if (u.chargeReady && mv.power) { o.mult = CHARGE_MULT; u.chargeReady = false; }
+  // Vault on a plant: its first hit in the wave goes through armor.
+  if (u.vaultReady && mv.power) { o.pierce = true; u.vaultReady = false; say(`${u.name} vaults over the armor!`); }
   // Torchwood's Flame on (or Kindle): non-contact, non-ice attacks turn to fire, 1.5x.
   if (mv.power && !mv.use && !o.contact && o.type !== 'ice' && (torchBehind(u) || u.st.kindled)) {
     o.type = 'fire';
@@ -817,8 +834,10 @@ function soakSun() {
 // ---- The zombie AI -----------------------------------------------------------
 // Who a zombie attacks: a Provoked zombie goes for its Squash, otherwise
 // a taunting plant, otherwise anyone. Pole Vaulters ignore all of that.
+// Dancers fighting for the plants (Random mode) use this too; nobody on
+// its own ever targets a grave.
 function aiTarget(u) {
-  const plants = livingFoes(u);
+  const plants = livingFoes(u).filter(t => !t.grave);
   if (!plants.length) return null;
   // Peconalith (steadfast): a zombie that picks it can't be pulled away.
   const first = pick(plants);

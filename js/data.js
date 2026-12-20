@@ -462,9 +462,10 @@ const ZOMBIES = {
 
   // ===== World 2 (the owner's sheet, 2026-12-19) =====
   // `armorName` is what its armor is called in the log. `lives` = extra lives.
-  newspaper:{ name: 'Newspaper Zombie', color: 'c-paper', hp: 70, armor: 50, armorName: 'newspaper', atk: 10, spd: 8, moves: ['np_bite'], xp: 7, bare: 'newspaperMad',
+  // `hailWeak`: hail does HAIL_WEAK_MULT times as much to it (soggy paper).
+  newspaper:{ name: 'Newspaper Zombie', color: 'c-paper', hp: 70, armor: 50, armorName: 'newspaper', atk: 10, spd: 8, moves: ['np_bite'], xp: 7, bare: 'newspaperMad', hailWeak: true,
               passive: { name: 'Rage', desc: 'When its newspaper is destroyed it gets Power and speed 15 for the rest of the battle.', rage: true, rageSpd: 15 },
-              desc: 'Reads behind a 50-armor newspaper. Tear it and it gets angry and fast.' },
+              desc: 'Reads behind a 50-armor newspaper. Tear it and it gets angry and fast. Hail hurts it 5 times as much.' },
   // The standard Football Zombie of world 2 (the Lawn's boss is `football`).
   footballer:{ name: 'Football Zombie', color: 'c-foot', hp: 75, armor: 100, armorName: 'helmet', atk: 14, spd: 15, moves: ['tackle', 'ball_toss'], xp: 13, bare: 'footballBare',
               passive: { name: 'Charge', desc: 'Its first attack always goes first and does 1.25x damage.', charge: true },
