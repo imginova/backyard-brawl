@@ -94,7 +94,9 @@ function cardClick(e) {
   if (!u) return;
   const ab = passiveOf(u);
   const extra = u.plant ? '' : ` ${u.def.desc}`;
-  B.info = `${u.name}: HP ${Math.max(0, u.hp)}/${u.maxHp} · Attack ${u.atk} · Speed ${u.spd}.${ab.name ? ` ${ab.name}: ${ab.desc}` : ''}${extra}`;
+  // A grave has no HP or attack, only its stone (armor).
+  const stats = u.grave ? `Stone ${u.armor}/${u.armorMax}` : `HP ${Math.max(0, u.hp)}/${u.maxHp} · Attack ${u.atk} · Speed ${u.spd}`;
+  B.info = `${u.name}: ${stats}.${ab.name ? ` ${ab.name}: ${ab.desc}` : ''}${extra}`;
   render();
 }
 $('b-allies').onclick = cardClick;

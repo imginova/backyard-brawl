@@ -68,7 +68,7 @@ function unitCard(u, targets) {
     <pre class="spr">${spriteHtml(spriteKey(u))}</pre>
     <div class="ubody">
       <div class="uname ${color}">${esc(u.name)}${lvl}</div>
-      <div class="bar hp ${pct < 30 ? 'low' : ''} ${segs ? 'segs' : ''}"${segs}><i style="width:${pct}%"></i><b>${Math.max(0, u.hp)}/${u.maxHp}</b></div>
+      ${u.grave ? '' : `<div class="bar hp ${pct < 30 ? 'low' : ''} ${segs ? 'segs' : ''}"${segs}><i style="width:${pct}%"></i><b>${Math.max(0, u.hp)}/${u.maxHp}</b></div>`}
       ${armor}
       <div class="chips">${u.down ? '<span class="chip bad">wilted</span>' : chipsHtml(u)}</div>
     </div>
