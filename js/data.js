@@ -312,23 +312,26 @@ const MOVES = {
                    use: u => livingFoes(u).filter(t => !t.grave).forEach(t => addStatus(t, 'weak', 2)) },
   inferno:       { name: 'Inferno', desc: 'Fire on every enemy.', target: 'allFoes', power: 12, type: 'fire', sun: 100, cd: 4 },
 
-  // ===== Zombie moves (zombies never pay sun) =====
+  // ===== Zombie moves =====
+  // Zombies never pay sun. The `sun` on some of these is only for a plant
+  // that gets one in Random mode (owner, 2026-12-20: zombie moves are in
+  // the random move pool); Claude priced them like similar plant moves.
   // Bite is sharp (teeth). It was blunt at first so Wal-nut's Tough would
   // work on it; the owner made it sharp again on 2026-11-24, so Tough no
   // longer softens zombie bites.
   bite:        { name: 'Bite', desc: 'Chomp.', target: 'foe', power: 5, type: 'sharp', contact: true },
-  bound:       { name: 'Bound', desc: 'Vaults onto a plant.', target: 'foe', power: 8, type: 'blunt', contact: true, cd: 2 },
-  tackle:      { name: 'Tackle', desc: 'A full-speed tackle.', target: 'foe', power: 8, type: 'blunt', contact: true },
-  ball_toss:   { name: 'Ball toss', desc: 'Throws a ball that bounces to a second plant.', target: 'foe', power: 5, type: 'blunt', chain: 1 },
+  bound:       { name: 'Bound', desc: 'Vaults onto an enemy.', target: 'foe', power: 8, type: 'blunt', contact: true, sun: 25, cd: 2 },
+  tackle:      { name: 'Tackle', desc: 'A full-speed tackle.', target: 'foe', power: 8, type: 'blunt', contact: true, sun: 25 },
+  ball_toss:   { name: 'Ball toss', desc: 'Throws a ball that bounces to a second enemy.', target: 'foe', power: 5, type: 'blunt', chain: 1, sun: 25 },
   // The rogue's punch is 15 power on the sheet (the plant's is 20).
-  r_wind_up:   { name: 'Wind-up punch', desc: 'A huge punch.', target: 'foe', power: 15, type: 'blunt', contact: true, cd: 3 },
+  r_wind_up:   { name: 'Wind-up punch', desc: 'A huge punch.', target: 'foe', power: 15, type: 'blunt', contact: true, sun: 50, cd: 3 },
   // World 2 zombies (the owner's sheet).
   np_bite:     { name: 'Bite', desc: 'Chomp.', target: 'foe', power: 6, type: 'sharp', contact: true },
   bone_toss:   { name: 'Bone toss', desc: 'Throws a bone.', target: 'foe', power: 7, type: 'blunt' },
-  cheer:       { name: 'Cheer', desc: 'Another zombie gets Power for 2 turns.', target: 'otherAlly', cd: 2,
+  cheer:       { name: 'Cheer', desc: 'An ally gets Power for 2 turns.', target: 'otherAlly', sun: 25, cd: 2,
                  use: (u, t) => addStatus(t, 'power', 2) },
-  disco_baller:{ name: 'Disco baller', desc: 'Dazzles every plant.', target: 'allFoes', power: 6, type: 'luminous', cd: 2 },
-  dazzle_dash: { name: 'Dazzle dash', desc: 'Dashes through a plant and 2 more.', target: 'foe', power: 7, type: 'blunt', contact: true, chain: 2 },
+  disco_baller:{ name: 'Disco baller', desc: 'Dazzles every enemy.', target: 'allFoes', power: 6, type: 'luminous', sun: 50, cd: 2 },
+  dazzle_dash: { name: 'Dazzle dash', desc: 'Dashes through an enemy and 2 more.', target: 'foe', power: 7, type: 'blunt', contact: true, chain: 2, sun: 50 },
 };
 
 // ---- Plants ------------------------------------------------------------
