@@ -2,32 +2,43 @@
    save.js: your progress (plants, team, beaten battles, where you are)
    and the rules for leveling up and unlocking plants.
 
-   Progress is saved in the browser under the key "backyardbrawl:save2".
+   There are SAVE_FILES save files (5). File 1 is saved in the browser
+   under "backyardbrawl:save2", the key the single save always used, so
+   the save players already had simply became file 1 (owner, 2026-12-20:
+   "the player's current file becomes save 1 instead of deleted"). Files
+   2 to 5 are "save2-2" to "save2-5". The file being played is remembered
+   under "backyardbrawl:file".
    loadProgress() keeps EVERY key it finds in an old save, even ones it
    doesn't know, so a newer or older version of the game never throws
    anything away.
    ===================================================================== */
 
-// Which saved key holds your progress. It was 'save' until 2026-11-24,
+// Which saved key holds file 1. It was 'save' until 2026-11-24,
 // when world 1's levels were redone and the owner asked to reset
 // everyone's progress once. Moving to a new key starts everyone fresh,
 // but the old save is NOT deleted: it's still in the browser under
 // "backyardbrawl:save" in case it's ever wanted back.
 const SAVE_KEY = 'save2';
+const fileKey = n => (n === 1 ? SAVE_KEY : `${SAVE_KEY}-${n}`);
+let saveFile = 1;   // the save file being played (1 to SAVE_FILES)
 
-function newProgress() {
-  const owned = {};
-  STARTERS.forEach(id => { owned[id] = { lvl: 1, xp: 0, equip: startingMoves(id, 1) }; });
-  return {
-    owned,                       // { plant id: { lvl, xp, equip: [move ids], alt: { move: version } } }
-    team: STARTERS.slice(),      // the plants you bring into battle (up to 5)
+// A fresh game. `random` is Random mode's choices (random.js), or null
+// for a normal game.
+function newProgress(random = null) {
+  const prog = {
+    owned: {},                   // { plant id: { lvl, xp, equip: [move ids], alt: { move: version } } }
+    team: [],                    // the plants you bring into battle (up to 5)
     beaten: {},                  // { battle key: true }
     world: 'lawn',               // which map you're on (see WORLDS in world.js)
     pos: findStart(),            // { x, y } on that map
     posBy: {},                   // { world: { x, y } }: where you left the other maps
     graveSteps: 0,               // the Night Yard's grave puzzle: graves visited in the right order
     introSeen: false,
+    random,                      // Random mode's choices, made once when the file starts
   };
+  startersOf(random).forEach(id => { prog.owned[id] = { lvl: 1, xp: 0, equip: startingMoves(id, 1, prog) }; });
+  prog.team = startersOf(random).slice();
+  return prog;
 }
 
 // Where the "@" is on a map (the Lawn unless another map is given).
@@ -39,14 +50,20 @@ function findStart(map = LAWN_MAP) {
   return { x: 1, y: 1 };
 }
 
-let progress = newProgress();
+// `progress` starts as null so plantDef() (random.js) can tell no file is
+// loaded yet while this first fresh progress is being made.
+let progress = null;
+progress = newProgress();
 
-function hasSave() {
-  return store.get(SAVE_KEY, null) != null;
+function hasSave(n = saveFile) {
+  return store.get(fileKey(n), null) != null;
 }
 
-function loadProgress() {
-  const saved = store.get(SAVE_KEY, null);
+// Load a save file (and remember it as the one being played).
+function loadProgress(n = saveFile) {
+  saveFile = n;
+  store.set('file', n);
+  const saved = store.get(fileKey(n), null);
   progress = newProgress();
   if (saved && typeof saved === 'object') {
     // Copy every saved key over the fresh defaults (unknown keys too).
@@ -65,24 +82,44 @@ function teamIds() {
 }
 
 function saveProgress() {
-  store.set(SAVE_KEY, progress);
+  store.set(fileKey(saveFile), progress);
+}
+
+// Start a new game in save file n (replacing what was in it).
+function startFile(n, random) {
+  saveFile = n;
+  store.set('file', n);
+  progress = newProgress(random);
+  saveProgress();
+}
+
+// One line about a save file, for the save file screen.
+function fileSummary(n) {
+  const s = store.get(fileKey(n), null);
+  if (!s || typeof s !== 'object' || !s.owned) return null;
+  const lv = Object.values(s.owned).map(o => o.lvl || 1);
+  const where = (WORLDS[s.world] || WORLDS.lawn).name;
+  const found = Object.keys(s.owned).filter(id => PLANTS[id]).length;
+  return `${where} · Lv ${Math.min(...lv)}-${Math.max(...lv)} · Plants ${found}/${PLANT_ORDER.length} · ${randomText(s.random)}`;
 }
 
 // ---- Moves --------------------------------------------------------------
+// In Random mode a plant's moves and ability come from plantDef()
+// (random.js), so these always ask it instead of PLANTS.
 // The moves a plant knows at a level (in the order it learns them).
-function knownMoves(id, lvl) {
-  return PLANTS[id].learn.filter(([at]) => lvl >= at).map(([, m]) => m);
+function knownMoves(id, lvl, prog = progress) {
+  return plantDef(id, prog).learn.filter(([at]) => lvl >= at).map(([, m]) => m);
 }
 
 // How many moves a plant can bring (Puff shroom only gets 3). A function
 // declaration (not a const), because newProgress() runs before this line.
-function maxMovesOf(id) {
-  return PLANTS[id].maxMoves || MAX_MOVES;
+function maxMovesOf(id, prog = progress) {
+  return plantDef(id, prog).maxMoves || MAX_MOVES;
 }
 
 // A new plant starts with its first known moves equipped.
-function startingMoves(id, lvl) {
-  return knownMoves(id, lvl).slice(0, maxMovesOf(id));
+function startingMoves(id, lvl, prog = progress) {
+  return knownMoves(id, lvl, prog).slice(0, maxMovesOf(id, prog));
 }
 
 // Moves with two versions (Big puff): the version this plant uses. The
@@ -95,7 +132,7 @@ function moveVersion(id, m) {
 
 // The learned move a version belongs to ('big_puff_sun' -> 'big_puff').
 function baseMove(id, m) {
-  const entry = PLANTS[id].learn.find(([, l]) => l === m || MOVES[l].alt === m);
+  const entry = plantDef(id).learn.find(([, l]) => l === m || MOVES[l].alt === m);
   return entry ? entry[1] : m;
 }
 
@@ -104,7 +141,7 @@ function baseMove(id, m) {
 // (`fixedMoves`) always has every move it knows.
 function equippedBase(id) {
   const own = progress.owned[id];
-  if (PLANTS[id].fixedMoves) return knownMoves(id, own ? own.lvl : 1);
+  if (plantDef(id).fixedMoves) return knownMoves(id, own ? own.lvl : 1);
   const list = (own && own.equip || []).filter(m => MOVES[m]);
   return list.length ? list : startingMoves(id, own ? own.lvl : 1);
 }
@@ -116,7 +153,7 @@ function equipped(id) {
 
 // Team screen: turn a move on or off. Returns a message if it can't.
 function toggleMove(id, move) {
-  if (PLANTS[id].fixedMoves) return `${PLANTS[id].name} always brings every move it knows.`;
+  if (plantDef(id).fixedMoves) return `${PLANTS[id].name} always brings every move it knows.`;
   const own = progress.owned[id];
   const max = maxMovesOf(id);
   const list = equippedBase(id).slice();
@@ -189,10 +226,10 @@ function giveXp(id, amount) {
     own.xp -= xpToNext(own.lvl);
     own.lvl++;
     lines.push(`${PLANTS[id].name} reached level ${own.lvl}!`);
-    PLANTS[id].learn.filter(([at]) => at === own.lvl).forEach(([, m]) => {
+    plantDef(id).learn.filter(([at]) => at === own.lvl).forEach(([, m]) => {
       lines.push(`${PLANTS[id].name} learned ${MOVES[m].name}!`);
       const list = equippedBase(id);
-      if (!PLANTS[id].fixedMoves && list.length < maxMovesOf(id) && !list.includes(m)) own.equip = list.concat(m);
+      if (!plantDef(id).fixedMoves && list.length < maxMovesOf(id) && !list.includes(m)) own.equip = list.concat(m);
     });
   }
   if (own.lvl >= cap) own.xp = 0;

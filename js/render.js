@@ -51,7 +51,7 @@ function chipsHtml(u) {
 }
 
 function unitCard(u, targets) {
-  const color = u.blaze ? u.def.blaze.color : u.def.color;
+  const color = u.blaze ? u.blazeForm.color : u.def.color;
   const pct = Math.max(0, u.hp) / u.maxHp * 100;
   const classes = ['unit', u.side];
   if (u === B.actor) classes.push('acting');
@@ -98,7 +98,7 @@ function actionsHtml(u) {
   if (B.phase === 'over') return '<div class="turn">Battle over.</div>';
   if (!u || B.phase === 'busy') return `<div class="turn dim">${u ? esc(u.name) + '...' : '...'}</div>`;
   const ab = passiveOf(u);
-  const head = `<div class="turn"><b class="${u.blaze ? u.def.blaze.color : u.def.color}">${esc(u.name)}'s turn</b>
+  const head = `<div class="turn"><b class="${u.blaze ? u.blazeForm.color : u.def.color}">${esc(u.name)}'s turn</b>
     <span class="dim">Ability: ${esc(ab.name)}: ${esc(ab.desc)}</span></div>`;
   if (B.phase === 'target') {
     const mv = moveFor(u, B.pick);

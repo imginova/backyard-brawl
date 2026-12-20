@@ -2,6 +2,7 @@
    screens.js: every screen except the battle itself.
 
      title     the title screen
+     files     the save files, and starting a new game (Normal or Random)
      map       the Lawn you walk around (plus its message box, which
                also asks "ready to fight?")
      team      pick your team and each plant's moves
@@ -14,28 +15,84 @@ let currentScreen = 'title';   // not called `screen`: that name is taken by the
 
 function show(name) {
   currentScreen = name;
-  ['title', 'map', 'team', 'battle'].forEach(s => { $('scr-' + s).hidden = s !== name; });
+  ['title', 'files', 'map', 'team', 'battle'].forEach(s => { $('scr-' + s).hidden = s !== name; });
 }
 
 // ---- Title ------------------------------------------------------------------
-let newGameArmed = false;   // "New game" needs a second click if a save exists
-
 function goTitle() {
   show('title');
-  newGameArmed = false;
   $('titleArt').textContent = TITLE_ART.join('\n');
   $('btnContinue').hidden = !hasSave();
-  $('btnNew').textContent = 'New game';
+  $('btnContinue').textContent = `Continue (file ${saveFile})`;
 }
 
-function newGame() {
-  if (hasSave() && !newGameArmed) {
-    newGameArmed = true;
-    $('btnNew').textContent = 'Erase your save and start over? Click again';
+// ---- Save files ------------------------------------------------------------------
+// newFor: the file a new game is being set up for (the New game panel is
+// open), and eraseArmed: the file whose "New game" was clicked once while
+// it still had a save, so the next click really erases it.
+let newFor = 0;
+let eraseArmed = 0;
+
+function goFiles() {
+  show('files');
+  newFor = 0;
+  eraseArmed = 0;
+  renderFiles();
+}
+
+function renderFiles() {
+  const rows = [];
+  for (let n = 1; n <= SAVE_FILES; n++) {
+    const sum = fileSummary(n);
+    const newLabel = eraseArmed === n ? `Erase file ${n} and start over? Click again` : 'New game';
+    rows.push(`<div class="frow ${n === saveFile ? 'sel' : ''}">
+      <span class="fnum">File ${n}</span>
+      <span class="fsum">${sum ? esc(sum) : '<span class="dim">Empty</span>'}</span>
+      ${sum ? `<button data-play="${n}">Play</button>` : ''}
+      <button data-new="${n}">${newLabel}</button>
+    </div>`);
+  }
+  $('f-list').innerHTML = rows.join('');
+  $('f-new').hidden = !newFor;
+  if (newFor) {
+    $('f-newTitle').textContent = `New game in file ${newFor}`;
+    const random = document.querySelector('input[name="mode"]:checked').value === 'random';
+    $('f-random').hidden = !random;
+  }
+}
+
+// "New game" on a file: a file with a save needs a second click first.
+function askNewGame(n) {
+  if (hasSave(n) && eraseArmed !== n) {
+    eraseArmed = n;
+    newFor = 0;
+    renderFiles();
     return;
   }
-  progress = newProgress();
-  saveProgress();
+  eraseArmed = 0;
+  newFor = n;
+  $('f-newMsg').textContent = '';
+  renderFiles();
+}
+
+// "Start": make the new game with the chosen mode and walk onto the Lawn.
+function startNewGame() {
+  if (!newFor) return;
+  let random = null;
+  if (document.querySelector('input[name="mode"]:checked').value === 'random') {
+    random = rollRandom({
+      unlocks: document.querySelector('input[name="unlocks"]:checked').value,
+      moves: $('f-moves').checked,
+      abilities: $('f-abilities').checked,
+    });
+    if (!random) { $('f-newMsg').textContent = 'Turn on at least one random option (or pick Normal).'; return; }
+  }
+  startFile(newFor, random);
+  goMap();
+}
+
+function playFile(n) {
+  loadProgress(n);
   goMap();
 }
 
@@ -128,7 +185,10 @@ function goMap() {
   if (!progress.introSeen) {
     progress.introSeen = true;
     saveProgress();
-    mapMsg = { text: 'Zombies are shambling across the Lawn! You start with <b>Peashooter</b>, <b>Sunflower</b> and <b>Wal-nut</b>. Walk east along the path and bump into the red <b>1</b> to fight. More plants join as you win.' };
+    // The starting plants (random in Random mode with "all plants").
+    const names = startersOf(progress.random).map(id => `<b>${esc(PLANTS[id].name)}</b>`);
+    const random = progress.random ? ' This is a <b>Random</b> game: check the Team screen (T) to see what your plants can do.' : '';
+    mapMsg = { text: `Zombies are shambling across the Lawn! You start with ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}. Walk east along the path and bump into the red <b>1</b> to fight. More plants join as you win.${random}` };
   }
   renderMap();
 }
@@ -211,7 +271,8 @@ function openPrebattle(key) {
     return;
   }
   const waves = def.waves.map((w, i) => `${i + 1}) ${esc(zombieList(w))}`).join('<br>');
-  const reward = def.unlock && !progress.owned[def.unlock] ? `<br>Reward: <b>${esc(PLANTS[def.unlock].name)}</b> joins your garden.` : '';
+  const gift = rewardFor(key);   // shuffled in Random mode
+  const reward = gift && !progress.owned[gift] ? `<br>Reward: <b>${esc(PLANTS[gift].name)}</b> joins your garden.` : '';
   const tag = def.boss ? ' <span class="t-boss">BOSS</span>' : def.rogue ? ' <span class="t-rogue">ROGUE (optional, tougher than the boss)</span>' : def.secret ? ' <span class="t-secret">SECRET</span>' : '';
   const area = areaText(def);
   // Refights (owner, 2026-12-19): any beaten battle can be fought again for
@@ -269,7 +330,7 @@ function renderTeam() {
 }
 
 function plantDetail(id) {
-  const p = PLANTS[id];
+  const p = plantDef(id);   // its random kit in Random mode
   const own = progress.owned[id];
   const eq = equippedBase(id);
   const xpLine = own.lvl >= levelCap() ? `Level cap (${levelCap()})` : `XP ${own.xp}/${xpToNext(own.lvl)}`;

@@ -1,0 +1,135 @@
+/* =====================================================================
+   random.js: Random mode (owner, 2026-12-20).
+
+   A save file can be started in Random mode with three toggles:
+     unlocks    'off', 'rewards' (the plant each battle gives is shuffled)
+                or 'all' (the 3 starting plants are random too)
+     moves      every plant learns random moves from all plants' moves
+     abilities  the abilities are shuffled: each goes to exactly one plant
+   rollRandom() makes all those choices ONCE, when the file is started,
+   and they're saved in the file (`progress.random`), so they never
+   change while you play it.
+
+   plantDef(id) is what the rest of the game asks for a plant's sheet:
+   in a normal game it's simply PLANTS[id]; in Random mode it's a copy
+   with the random ability, moves and the stat rules below. It must load
+   BEFORE save.js, because save.js makes a fresh progress right away.
+
+   Rules that come with the ability (owner's choices):
+     - How many moves a plant learns follows its ability: Tough (Wal-nut)
+       and Taste test (Chomper) have no level 8 move, Swarm (Puff shroom)
+       has no third or level 8 move and brings only 3, Idol (Peconalith)
+       learns 4 and always brings all of them.
+     - Swarm on another plant: each puff has the plant's HP / 5 and its
+       attack is / 3. Puff shroom WITHOUT Swarm: HP x5, attack x3.
+     - Growth on another plant: it grows by Sun shroom's steps (HP x1,
+       x1.67, x3.33; attack x1.75 at max growth). Sun shroom WITHOUT
+       Growth: its max-growth stats (100 HP, 7 attack).
+   ===================================================================== */
+
+// Battles that give a plant, in world order. With random unlocks each
+// one gives a shuffled plant instead.
+const REWARD_BATTLES = Object.keys(BATTLES).filter(k => BATTLES[k].unlock);
+
+// Every move a plant can learn (the pool random moves are picked from).
+// Big puff's sun version comes with Big puff (right-click), so it isn't
+// in the pool on its own.
+const PLANT_MOVES = [...new Set(Object.values(PLANTS).flatMap(p => p.learn.map(([, m]) => m)))];
+
+// Free, no-cooldown attacks. With random moves a plant's first move is
+// always one of these, so it can always attack.
+const BASIC_MOVES = PLANT_MOVES.filter(m => MOVES[m].power && !MOVES[m].sun && !MOVES[m].cd);
+
+// rollRandom({ unlocks, moves, abilities }): the random choices for a
+// new file. Returns null for a normal game (everything off).
+function rollRandom(opts) {
+  const r = { unlocks: opts.unlocks || 'off', moves: !!opts.moves, abilities: !!opts.abilities };
+  if (r.unlocks === 'off' && !r.moves && !r.abilities) return null;
+  // Abilities: shuffle which plant's ability each plant gets.
+  r.ability = {};
+  const owners = shuffle(PLANT_ORDER.slice());
+  PLANT_ORDER.forEach((id, i) => { r.ability[id] = r.abilities ? owners[i] : id; });
+  // Moves: as many as the ability's owner learns, at the same levels.
+  // The first is a basic attack; the rest are any plant moves, no repeats.
+  r.learn = {};
+  if (r.moves) {
+    PLANT_ORDER.forEach(id => {
+      const levels = PLANTS[r.ability[id]].learn.map(([at]) => at);
+      const first = pick(BASIC_MOVES);
+      const rest = shuffle(PLANT_MOVES.filter(m => m !== first)).slice(0, levels.length - 1);
+      r.learn[id] = levels.map((at, i) => [at, i === 0 ? first : rest[i - 1]]);
+    });
+  }
+  // Unlocks: 'rewards' shuffles the plants the battles give; 'all' also
+  // picks 3 random starters from every plant.
+  r.starters = STARTERS.slice();
+  r.rewards = {};
+  if (r.unlocks !== 'off') {
+    const plants = r.unlocks === 'all' ? shuffle(PLANT_ORDER.slice()) : shuffle(REWARD_BATTLES.map(k => BATTLES[k].unlock));
+    if (r.unlocks === 'all') r.starters = plants.splice(0, STARTERS.length);
+    REWARD_BATTLES.forEach((k, i) => { r.rewards[k] = plants[i]; });
+  }
+  return r;
+}
+
+// The plant a battle gives (the shuffled one in Random mode).
+function rewardFor(key, prog = progress) {
+  const r = prog && prog.random;
+  return r && r.unlocks !== 'off' && r.rewards[key] ? r.rewards[key] : BATTLES[key].unlock;
+}
+
+// The plant a file starts with.
+function startersOf(random) {
+  return random && random.starters ? random.starters : STARTERS;
+}
+
+// plantDef(id): a plant's sheet as this file sees it (see the top).
+// Results are kept per file in `defCache`, so it's only worked out once.
+let defCache = { prog: null, defs: {} };
+function plantDef(id, prog = progress) {
+  const r = prog && prog.random;
+  if (!r || (!r.moves && !r.abilities)) return PLANTS[id];
+  if (defCache.prog !== prog) defCache = { prog, defs: {} };
+  if (defCache.defs[id]) return defCache.defs[id];
+  const base = PLANTS[id];
+  const owner = PLANTS[r.ability[id] || id];
+  const d = Object.assign({}, base, {
+    passive: owner.passive,
+    maxMoves: owner.maxMoves,        // Swarm: 3
+    fixedMoves: owner.fixedMoves,    // Idol: always brings all
+    learn: r.moves && r.learn[id] ? r.learn[id] : fitLearn(base.learn, owner.learn),
+  });
+  const p = d.passive;
+  // Swarm's stats (each puff) and Puff shroom without it.
+  if (p.swarm && id !== 'puffshroom') { d.hp = Math.max(1, Math.round(base.hp / 5)); d.atk = Math.max(1, Math.round(base.atk / 3)); }
+  if (!p.swarm && id === 'puffshroom') { d.hp = base.hp * 5; d.atk = base.atk * 3; }
+  // Sun shroom without Growth: its max-growth stats. (Other plants with
+  // Growth grow from their own stats: see growTo in battle.js.)
+  if (!p.growth && id === 'sunshroom') { d.hp = SUN_STAGES[SUN_STAGES.length - 1].hp; d.atk = SUN_STAGES[SUN_STAGES.length - 1].atk; }
+  defCache.defs[id] = d;
+  return d;
+}
+
+// With random abilities but a plant's own moves: keep only the moves that
+// fit the ability's levels (Idol learns at 1, 1, 3 and 10, so Peashooter
+// with Idol keeps its first two level 1 moves and its level 3 and 10 ones).
+function fitLearn(own, schedule) {
+  const left = own.slice();
+  const out = [];
+  schedule.forEach(([at]) => {
+    const i = left.findIndex(([l]) => l === at);
+    if (i >= 0) out.push(left.splice(i, 1)[0]);
+  });
+  return out;
+}
+
+// A short line about a file's Random mode, for the save file list.
+function randomText(r) {
+  if (!r) return 'Normal';
+  const parts = [];
+  if (r.unlocks === 'rewards') parts.push('random rewards');
+  if (r.unlocks === 'all') parts.push('random plants');
+  if (r.moves) parts.push('moves');
+  if (r.abilities) parts.push('abilities');
+  return `Random (${parts.join(', ')})`;
+}

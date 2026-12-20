@@ -102,7 +102,7 @@ const MOVES = {
   // it works on everyone. Solar Blaze's attack is 18: 34 x 18 / 5 = 122.
   // It's luminous too (owner, world 2 sheet: "give smite this too").
   smite:       { name: 'Smite', desc: 'A huge blast of sunlight at one enemy.', target: 'foe', power: 34, type: 'fire', type2: 'luminous', sun: 200, once: true },
-  flame_shift: { name: 'Flame shift', desc: 'Turn into Solar Blaze (40 HP, 18 attack, 15 speed): can\'t heal, but every attack burns for 2 turns. Use it again to shift back.',
+  flame_shift: { name: 'Flame shift', desc: 'Turn into Solar Blaze (40 HP, 18 attack, 15 speed; any other plant: half HP, double attack, 1.5x speed): can\'t heal, but every attack burns for 2 turns. Use it again to shift back.',
                  target: 'none', sun: 50, use: u => flameShift(u) },
 
   // ===== Wal-nut =====
@@ -227,25 +227,25 @@ const MOVES = {
   // ===== Puff shroom =====
   // Every puff uses a damaging move, all on the same target (doMove).
   puff:          { name: 'Puff', desc: 'Every puff puffs at the enemy.', target: 'foe', power: 3, type: 'spore' },
-  shroom_shield: { name: 'Shroom shield', desc: 'Lend one puff to another plant: it gets a 10 shield, and the puff hits along with each of its attacks at half power until that shield breaks.', target: 'otherAlly', sun: 50, cd: 3,
-                   can: u => (puffCount(u) >= 2 ? '' : 'needs 2 puffs'),
+  shroom_shield: { name: 'Shroom shield', desc: 'Lend one puff (20% of max HP without Swarm) to another plant: it gets a 10 shield, and the puff hits along with each of its attacks at half power until that shield breaks.', target: 'otherAlly', sun: 50, cd: 3,
+                   can: u => canSparePuff(u),
                    use: (u, t) => lendPuff(u, t) },
   // The two versions of Big puff: right-click switches between them.
   big_puff:      { name: 'Big puff', desc: 'A big puff from every puff. Free version (right-click for the 30-sun one).', target: 'foe', power: 6, type: 'spore', cd: 3, alt: 'big_puff_sun' },
   big_puff_sun:  { name: 'Big puff', desc: 'A big puff from every puff. Sun version, no cooldown (right-click for the free one).', target: 'foe', power: 6, type: 'spore', sun: 30, alt: 'big_puff' },
-  guard:         { name: 'Guard', desc: 'Every puff but one becomes a wall in front of the whole team, with their HP. The wall takes hits for any plant until it breaks.', target: 'none',
-                   can: u => (puffCount(u) >= 2 ? '' : 'needs 2 puffs'),
+  guard:         { name: 'Guard', desc: 'Every puff but one (without Swarm: all HP above 20% of max) becomes a wall in front of the whole team. The wall takes hits for any plant until it breaks.', target: 'none',
+                   can: u => canSparePuff(u),
                    use: u => puffGuard(u) },
   // Filled in: 50 sun and cd 2 (free with no cooldown, it would always beat Puff).
   swarm:         { name: 'Swarm attack', desc: 'Every puff hits every enemy.', target: 'allFoes', power: 5, type: 'spore', sun: 50, cd: 2 },
 
   // ===== Sun shroom =====
   // Its stage (0, 1, 2 = growth 1, 2, max) sets the numbers; see SUN_STAGES.
-  sunny_spores:  { name: 'Sunny spores', desc: 'Make 15 sun (30 at stage 2, 70 at max growth).', target: 'none', cd: 2,
-                   use: u => { const n = SUN_STAGES[u.stage].spores; addSun(n); say(`+${n} sun!`); } },
+  sunny_spores:  { name: 'Sunny spores', desc: 'Make 15 sun (30 at stage 2, 70 at max growth; 30 without Growth).', target: 'none', cd: 2,
+                   use: u => { const n = sunStage(u).spores; addSun(n); say(`+${n} sun!`); } },
   sun_flick:     { name: 'Sun flick', desc: 'A flick of glowing spores.', target: 'foe', power: 5, type: 'spore', type2: 'luminous' },
-  growing_heal:  { name: 'Growing heal', desc: 'Heal one plant 10% of its max HP (25% at stage 2, 50% at max growth).', target: 'ally', sun: 25, heal: true,
-                   use: (u, t) => heal(t, t.maxHp * SUN_STAGES[u.stage].heal) },
+  growing_heal:  { name: 'Growing heal', desc: 'Heal one plant 10% of its max HP (25% at stage 2, 50% at max growth; 25% without Growth).', target: 'ally', sun: 25, heal: true,
+                   use: (u, t) => heal(t, t.maxHp * sunStage(u).heal) },
   holo_spore:    { name: 'Holo spore', desc: 'A random plant without one gets an extra life: the next time it wilts, it comes straight back at full HP. 3 uses per battle.', target: 'none', sun: 75, uses: 3,
                    can: u => (alliesOf(u).some(a => !a.lives) ? '' : 'everyone has one'),
                    use: u => holoSpore(u) },
@@ -255,8 +255,8 @@ const MOVES = {
   // round (turn order is set at the start of each round).
   shroom_boost:  { name: 'Shroom boost', desc: 'Every mushroom on the team gets Power for 1 turn and Fast (50% more speed) into the next round.', target: 'team', sun: 50, cd: 2,
                    use: u => alliesOf(u).filter(a => a.def.shroom).forEach(a => { addStatus(a, 'power', 1); addStatus(a, 'fast', 2); }) },
-  size_sacrifice:{ name: 'Size sacrifice', desc: '10 power at stage 2, 20 at max growth. Sun shroom shrinks back to stage 1.', target: 'foe', sun: 75, type: 'spore',
-                   can: u => (u.stage > 0 ? '' : 'too small'),
+  size_sacrifice:{ name: 'Size sacrifice', desc: '10 power at stage 2, 20 at max growth, then it shrinks back to stage 1. Without Growth: 15 power, and it gives up a third of its HP.', target: 'foe', sun: 75, type: 'spore',
+                   can: u => (!has(u, 'growth') || u.stage > 0 ? '' : 'too small'),
                    use: (u, t) => sizeSacrifice(u, t) },
 
   // ===== Fume shroom =====
@@ -482,10 +482,10 @@ const ZOMBIES = {
               passive: { name: 'Idol', desc: 'While it\'s alive, any zombie that falls comes straight back at full HP (with no armor). Hail doesn\'t hurt it.', idol: true, hailproof: true },
               desc: 'A wild Peconalith, stronger than the boss. Its Idol keeps its zombies coming back, so bring it down first. Beat it to have it join you.' },
   // Graves (an area effect): they stand on the zombies' side, never act,
-  // and can be attacked. See GRAVE_HP / GRAVE_SPAWN in config.js.
+  // and can be attacked. See GRAVE_HP in config.js and spawnWave in battle.js.
   // A grave's health is all armor (owner, 2026-12-20): `hp: 1` only keeps
   // it standing; hits never reach it, and the grave falls when its stone
   // (armor) is gone (see hit() and armorCheck() in battle.js).
   grave:    { name: 'Grave', color: 'c-grave', hp: 1, armor: GRAVE_HP, armorName: 'stone', atk: 0, spd: 0, moves: [], xp: 4, grave: true,
-              desc: 'A grave: 100 stone (armor) and nothing else. Every hit wears the stone down, piercing ones too. If any are still standing when the last wave comes, 2 more zombies climb out.' },
+              desc: 'A grave: 100 stone (armor) and nothing else. Every hit wears the stone down, piercing ones too. Any still standing when the last wave comes turns into a zombie.' },
 };

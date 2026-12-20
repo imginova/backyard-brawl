@@ -8,7 +8,10 @@
    ===================================================================== */
 
 function boot() {
-  loadProgress();
+  // Open the save file played last (file 1 for anyone who had the old
+  // single save).
+  const n = Number(store.get('file', 1));
+  loadProgress(n >= 1 && n <= SAVE_FILES ? n : 1);
   renderMute();
   goTitle();
 }
