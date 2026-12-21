@@ -100,7 +100,7 @@ function fileSummary(n) {
   const lv = Object.values(s.owned).map(o => o.lvl || 1);
   const where = (WORLDS[s.world] || WORLDS.lawn).name;
   const found = Object.keys(s.owned).filter(id => PLANTS[id]).length;
-  return `${where} · Lv ${Math.min(...lv)}-${Math.max(...lv)} · Plants ${found}/${PLANT_ORDER.length} · ${randomText(s.random)}`;
+  return `${where} · Lv ${Math.min(...lv)}-${Math.max(...lv)} · Plants ${found}/${plantList(s).length} · ${randomText(s.random)}`;
 }
 
 // ---- Moves --------------------------------------------------------------

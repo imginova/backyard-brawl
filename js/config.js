@@ -124,6 +124,47 @@ const BONE_BRITTLE_CHANCE = 0.25;  // Bone toss: 25% chance the target is Brittl
 const DISCO_STATUS_CHANCE = 0.15;  // Disco baller: 15% chance for EACH debuff on each plant it hits
 const ZOMBIE_DEBUFF_TURNS = 2;     // how long those last (Stunned just skips 1 turn)
 
+// ---- World 3 (coded but not in the game yet) -------------------------------
+const BOUNTY_SUN = 100;     // Dual Pistol Acorn's Bounty: sun for taking the marked enemy down
+// Dual Pistol Acorn's secret: win this many world 3 battles in fewer rounds
+// than their `par` (set per battle; "a little faster than average", owner)
+// and its stage appears. The wins are saved in progress.fastWins.
+const ACORN_FAST_WINS = 3;
+
+// Water (an area effect, owner 2026-12-21). Zombies start in the water and
+// plants out of it; an attack that makes contact puts the attacker in the
+// water, one that doesn't takes it out. Fire attacks make the water hot and
+// cold attacks make it cold, until the other kind changes it back.
+const WATER_SHOCK = 0.25;      // electric: everyone in the water on the target's side takes 1/4 of the hit
+const WATER_HOT_ATK = 1.1;     // hot water: those in it do 10% more damage...
+const WATER_HOT_DRAIN = 1 / 16;//   ...but lose 1/16 of their max HP at the end of each of their turns
+const WATER_COLD_DEF = 1.1;    // cold water: those in it take 1/1.1 damage...
+const WATER_COLD_SPEED = 0.75; //   ...but have 0.75x speed
+// Fire is weaker in water (owner, 2026-12-21): 0.75x when the attacker or
+// the target is in it (once, even if both are). It still heats the water.
+const WATER_FIRE_MULT = 0.75;
+// Ice Cube Zombie: its ice cube (armor) melts 1/8 a turn in hot water and
+// refreezes 1/8 in cold; fire does 1.5x to the cube, cold 1/1.5.
+const ICE_CUBE_MELT = 1 / 8;
+const ICE_CUBE_FIRE = 1.5;
+
+// Icy floor (world 3, owner 2026-12-21): the Zomboni makes it when it shows
+// up and with Icy bash. It lasts ICE_ROUNDS rounds; at the start of each
+// of them a Zombie Bobsled Team has a SLED_CHANCE chance to come, but only
+// one team at a time (not while the last team's riders are still up).
+const ICE_ROUNDS = 3;
+const SLED_CHANCE = 0.3;
+const SLED_ATK = 30;          // the bobsled's attack...
+const SLED_POWER = 6;         // ...and its Crash: 6 power blunt contact on one random plant
+const SLED_RIDERS = 3;        // then it splits into this many Bobsled Riders
+
+// Ice pea and Fire pea (world 3, owner 2026-12-21).
+const FROST_CHANCE = 0.1;     // Frost: each hit has a 10% chance to chill (Slowed)...
+const SCORCH_CHANCE = 0.1;    // Scorch: ...or to burn
+const PROC_TURNS = 2;         // how long those chills and burns last (Claude's pick)
+const INSPIRE_TURNS = 2;      // Frosty / Fiery wait this long for the next hit (like Power)
+const BARRAGE_BRITTLE = 0.15; // Cold barrage: 15% chance each enemy is Brittle
+
 // ---- Rogue plants --------------------------------------------------------
 // Rogue plants are meant to be tougher than their area's boss (owner).
 // With the sheet's 150 HP, a test bot beat Rogue Bonk Choy more often

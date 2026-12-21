@@ -43,8 +43,21 @@ const STATUS = {
   fast:     { name: 'Fast',      desc: '50% more speed' },
   knuckles: { name: 'Knuckled up', desc: 'contact moves do 50% more damage' },
   kindled:  { name: 'Kindled',   desc: 'attacks that don\'t make contact are fire and do 50% more damage' },
+  // World 3 (Dual Pistol Acorn; `unreleased`: not in the game yet).
+  disabled: { name: 'Disabled',  desc: 'its ability does nothing', bad: true, unreleased: true },
+  bounty:   { name: 'Bounty',    desc: 'taking it down pays 100 sun', bad: true, unreleased: true },
+  laststand:{ name: 'Come and get me', desc: 'has an extra life until this runs out', unreleased: true },
+  // World 3 (Ice pea's and Fire pea's inspirations; not in the game yet).
+  // Used up by the plant's next hit on an enemy (battle.js, hit()).
+  frosty:   { name: 'Frosty',    desc: 'its next hit chills (Slowed for 2 turns)', unreleased: true },
+  fiery:    { name: 'Fiery',     desc: 'its next hit burns (2 turns)', unreleased: true },
 };
-const DEBUFFS = Object.keys(STATUS).filter(k => STATUS[k].bad);
+// Statuses marked `unreleased` (world 3, not in the game yet) are left out,
+// so moves like Disco baller and Plague never hand them out.
+const DEBUFFS = Object.keys(STATUS).filter(k => STATUS[k].bad && !STATUS[k].unreleased);
+// Every debuff, unreleased ones too: a Random file with experimental
+// features uses this list instead (debuffList in battle.js).
+const ALL_DEBUFFS = Object.keys(STATUS).filter(k => STATUS[k].bad);
 
 // ---- Moves -------------------------------------------------------------
 // Fields (all optional except name and desc):
@@ -214,7 +227,7 @@ const MOVES = {
                  use: (u, t) => addStatus(t, isBig(t) ? 'slow' : 'stun', isBig(t) ? 2 : 1) },
   fester:      { name: 'Fester', desc: 'Every debuff on one enemy lasts 2 more turns.', target: 'foe', sun: 50, cd: 3,
                  ok: (u, t) => debuffCount(t) > 0,
-                 use: (u, t) => { DEBUFFS.forEach(k => { if (t.st[k] && k !== 'stun') t.st[k] += 2; }); say(`${t.name}'s debuffs fester!`); } },
+                 use: (u, t) => { debuffList().forEach(k => { if (t.st[k] && k !== 'stun') t.st[k] += 2; }); say(`${t.name}'s debuffs fester!`); } },
   plague:      { name: 'Plague', desc: 'Copies every debuff on one enemy onto all enemies.', target: 'foe', sun: 100, cd: 4,
                  ok: (u, t) => debuffCount(t) > 0,
                  use: (u, t) => plague(u, t) },
@@ -312,6 +325,51 @@ const MOVES = {
                    use: u => livingFoes(u).filter(t => !t.grave).forEach(t => addStatus(t, 'weak', 2)) },
   inferno:       { name: 'Inferno', desc: 'Fire on every enemy.', target: 'allFoes', power: 12, type: 'fire', sun: 100, cd: 4 },
 
+  // ======================================================================
+  // World 3 (the owner's designs, 2026-12-21). Coded but NOT in the game
+  // yet: no released plant learns these, so they never show up.
+  // ======================================================================
+
+  // ===== Dual Pistol Acorn =====
+  // High noon makes its single-target shots go to the locked enemy.
+  dual_shot:     { name: 'Dual shot', desc: 'Two shots.', target: 'foe', power: 4, hits: 2, type: 'blunt' },
+  // `free`: using it doesn't end the turn (it can't be used twice in one turn).
+  reload:        { name: 'Reload', desc: 'Doesn\'t use up the turn: High noon locks onto a new random enemy. Once per turn.', target: 'none', sun: 25, free: true,
+                   use: u => lockOn(u) },
+  big_shot:      { name: 'Big shot', desc: 'One big shot.', target: 'foe', power: 16, type: 'blunt', sun: 50, cd: 2 },
+  crippling_shot:{ name: 'Crippling shot', desc: 'The enemy\'s ability is Disabled for 2 turns.', target: 'foe', power: 6, type: 'blunt', sun: 50, cd: 1,
+                   after: (u, t) => addStatus(t, 'disabled', 2) },
+  bounty:        { name: 'Bounty', desc: 'Puts a 2-turn bounty on an enemy: take it down before the bounty runs out and you get 100 sun.', target: 'foe', cd: 4,
+                   use: (u, t) => addStatus(t, 'bounty', 2) },
+  // Cost filled in by the owner: 50 sun, cd 2.
+  bullet_rain:   { name: 'Bullet rain', desc: 'Shoots every enemy.', target: 'allFoes', power: 5, type: 'blunt', sun: 50, cd: 2 },
+  come_and_get_me: { name: 'Come and get me', desc: 'An extra life for 1 turn, and it taunts.', target: 'self', sun: 100, cd: 2,
+                   use: u => comeAndGetMe(u) },
+
+  // ===== Ice pea (owner's sheet) =====
+  // "Chilled" is the Slowed status (half speed). Cold moves are type 'ice':
+  // they chill the water and Torchwood doesn't turn them to fire.
+  ice_pea_shot:  { name: 'Ice pea shot', desc: 'A cold pea.', target: 'foe', power: 5, type: 'ice' },
+  ice_ball:      { name: 'Ice ball', desc: 'A ball of ice; the enemy is chilled (Slowed) for 2 turns.', target: 'foe', power: 8, type: 'ice', sun: 35, cd: 2,
+                   after: (u, t) => addStatus(t, 'slow', 2) },
+  ice_wall:      { name: 'Ice wall', desc: 'Every enemy is chilled (Slowed) for 2 turns.', target: 'allFoes', sun: 25, cd: 2,
+                   use: u => livingFoes(u).filter(t => !t.grave).forEach(t => addStatus(t, 'slow', 2)) },
+  chilling_inspiration: { name: 'Chilling inspiration', desc: 'A plant gets Power for 2 turns, and its next hit chills (Slowed for 2 turns).', target: 'ally', sun: 50, cd: 2,
+                   use: (u, t) => { addStatus(t, 'power', 2); addStatus(t, 'frosty', INSPIRE_TURNS); } },
+  cold_barrage:  { name: 'Cold barrage', desc: 'Cold on every enemy. 15% chance each one is Brittle for 2 turns.', target: 'allFoes', power: 5, type: 'ice', sun: 75, cd: 3,
+                   after: u => livingFoes(u).filter(t => !t.grave).forEach(t => { if (chance(BARRAGE_BRITTLE)) addStatus(t, 'brittle', 2); }) },
+  snowball_fury: { name: 'Snowball fury', desc: 'Snowballs at every enemy; each one is chilled (Slowed) for 3 turns.', target: 'allFoes', power: 12, type: 'ice', sun: 100, cd: 3,
+                   after: u => livingFoes(u).filter(t => !t.grave).forEach(t => addStatus(t, 'slow', 3)) },
+
+  // ===== Fire pea (owner's sheet) =====
+  // Its 2nd and 3rd moves are Torchwood's Fire wall and Flare.
+  fire_pea_shot: { name: 'Fire pea shot', desc: 'A burning pea.', target: 'foe', power: 5, type: 'fire' },
+  flaming_inspiration: { name: 'Flaming inspiration', desc: 'A plant gets Power for 2 turns, and its next hit burns (2 turns).', target: 'ally', sun: 50, cd: 2,
+                   use: (u, t) => { addStatus(t, 'power', 2); addStatus(t, 'fiery', INSPIRE_TURNS); } },
+  fire_barrage:  { name: 'Fire barrage', desc: 'Fire on every enemy.', target: 'allFoes', power: 7, type: 'fire', sun: 75, cd: 3 },
+  flame_thrower: { name: 'Flame thrower', desc: 'Flames at every enemy; each one is Burned for 3 turns.', target: 'allFoes', power: 12, type: 'fire', sun: 100, cd: 3,
+                   after: u => livingFoes(u).filter(t => !t.grave).forEach(t => addStatus(t, 'burn', 3)) },
+
   // ===== Zombie moves =====
   // Zombies never pay sun. The `sun` on some of these is only for a plant
   // that gets one in Random mode (owner, 2026-12-20: zombie moves are in
@@ -335,6 +393,10 @@ const MOVES = {
   disco_baller:{ name: 'Disco baller', desc: 'Dazzles every enemy. Each one it hits has a 15% chance of getting each bad status (Weak, Brittle, Spiked, Slowed, Poison, Burn, Stunned, Provoked) for 2 turns.', target: 'allFoes', power: 6, type: 'luminous', sun: 50, cd: 2,
                  after: u => livingFoes(u).filter(t => !t.grave).forEach(t => discoDazzle(u, t)) },
   dazzle_dash: { name: 'Dazzle dash', desc: 'Dashes through an enemy and 2 more.', target: 'foe', power: 7, type: 'blunt', contact: true, chain: 2, sun: 50 },
+  // Zomboni (world 3, not in the game yet). Icy bash's sun is only for Random mode.
+  ram:         { name: 'Ram', desc: 'Rams an enemy.', target: 'foe', power: 6, type: 'blunt', contact: true },
+  icy_bash:    { name: 'Icy bash', desc: `A bash that lays down an icy floor for ${ICE_ROUNDS} rounds (a Zombie Bobsled Team may come while it lasts).`, target: 'foe', power: 8, type: 'blunt', contact: true, sun: 50, cd: 2,
+                 after: () => makeIce() },
 };
 
 // ---- Plants ------------------------------------------------------------
@@ -432,8 +494,33 @@ const PLANTS = {
     passive: { name: 'Flame on', desc: 'The plant right after Torchwood in the lineup shoots through it: its attacks that don\'t make contact (and aren\'t ice) turn to fire and do 50% more damage.', flameOn: true },
     learn: [[1, 'torch_swipe'], [1, 'stoke'], [1, 'fire_wall'], [3, 'flare'], [6, 'kindle'], [8, 'smoke_screen'], [10, 'inferno']],
   },
+
+  // ===== World 3 (coded but not in the game yet: `unreleased`) =====
+  // Dual Pistol Acorn (owner, 2026-12-21). Secret: beat 3 world 3 battles
+  // in fewer turns than their `par` and its stage appears (see winBattle).
+  acorn: {
+    name: 'Dual Pistol Acorn', color: 'c-acorn', hp: 70, atk: 20, spd: 12, unreleased: true,
+    passive: { name: 'High noon', desc: 'Locks onto a random enemy at the start of each of its turns: its single-target shots must go to that enemy.', highNoon: true },
+    learn: [[1, 'dual_shot'], [1, 'reload'], [1, 'big_shot'], [3, 'crippling_shot'], [6, 'bounty'], [8, 'bullet_rain'], [10, 'come_and_get_me']],
+  },
+  // Ice pea and Fire pea (owner, 2026-12-21): the rewards of world 3's two
+  // paths (Ice pea on the pool path, Fire pea on the other). Neither has a
+  // level 8 move (owner). Ice pea is `ice`, so hail doesn't hurt it.
+  icepea: {
+    name: 'Ice pea', color: 'c-icepea', hp: 90, atk: 6, spd: 10, ice: true, unreleased: true,
+    passive: { name: 'Frost', desc: 'Each hit has a 10% chance to chill the enemy (Slowed for 2 turns).', frost: true },
+    learn: [[1, 'ice_pea_shot'], [1, 'ice_ball'], [1, 'ice_wall'], [3, 'chilling_inspiration'], [6, 'cold_barrage'], [10, 'snowball_fury']],
+  },
+  firepea: {
+    name: 'Fire pea', color: 'c-firepea', hp: 80, atk: 10, spd: 12, unreleased: true,
+    passive: { name: 'Scorch', desc: 'Each hit has a 10% chance to burn the enemy (2 turns), and its attacks melt an icy floor.', scorch: true },
+    learn: [[1, 'fire_pea_shot'], [1, 'fire_wall'], [1, 'flare'], [3, 'flaming_inspiration'], [6, 'fire_barrage'], [10, 'flame_thrower']],
+  },
 };
-const PLANT_ORDER = Object.keys(PLANTS);
+// Every plant in the game. Plants marked `unreleased: true` (world 3, coded
+// but not in the game yet, owner 2026-12-21) are left out, so they're not
+// counted on the Team screen or used by Random mode.
+const PLANT_ORDER = Object.keys(PLANTS).filter(id => !PLANTS[id].unreleased);
 const STARTERS = ['peashooter', 'sunflower', 'walnut'];
 
 // ---- Zombies -----------------------------------------------------------
@@ -495,4 +582,23 @@ const ZOMBIES = {
   // (armor) is gone (see hit() and armorCheck() in battle.js).
   grave:    { name: 'Grave', color: 'c-grave', hp: 1, armor: GRAVE_HP, armorName: 'stone', atk: 0, spd: 0, moves: [], xp: 4, grave: true,
               desc: 'A grave: 100 stone (armor) and nothing else. Every hit wears the stone down, piercing ones too. Any still standing when the last wave comes turns into a zombie.' },
+
+  // ===== World 3 (coded but not in the game yet: `unreleased`) =====
+  // Ice Cube Zombie (owner, 2026-12-21), for battles with water. `chills`:
+  // the water turns cold when it shows up. `iceCube`: fire does 1.5x to its
+  // cube and cold 1/1.5, and the cube melts in hot water and refreezes in
+  // cold (battle.js). Its XP is a placeholder until world 3 is tuned.
+  icecube:  { name: 'Ice Cube Zombie', color: 'c-icecube', hp: 80, armor: 120, armorName: 'ice cube', atk: 12, spd: 8, moves: ['bite'], xp: 12, bare: 'basic',
+              chills: true, iceCube: true, unreleased: true,
+              desc: 'Frozen in a 120-armor ice cube that chills the water. Fire melts the cube fast, and hot water melts it every turn; cold water refreezes it.' },
+  // Zomboni (owner, 2026-12-21): all of its health is armor, like a grave
+  // (`allArmor`), and it lays an icy floor when it shows up (`icy`).
+  zomboni:  { name: 'Zomboni', color: 'c-zomboni', hp: 1, armor: 200, armorName: 'metal', atk: 18, spd: 6, moves: ['ram', 'icy_bash'], xp: 20,
+              allArmor: true, icy: true, unreleased: true,
+              desc: `A machine with 200 armor and nothing else. It lays an icy floor, and while the ice lasts a Zombie Bobsled Team may crash in.` },
+  // Bobsled Rider: a plain Zombie in a bobsled helmet (the owner's
+  // "reskinned basics"). A Zombie Bobsled Team brings 3 of them (battle.js).
+  rider:    { name: 'Bobsled Rider', color: 'c-rider', hp: 65, atk: 12, spd: 8, moves: ['bite'], xp: 2,
+              unreleased: true,
+              desc: 'A zombie in a bobsled helmet. A Zombie Bobsled Team splits into 3 of them after it crashes.' },
 };

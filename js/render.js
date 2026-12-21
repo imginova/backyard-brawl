@@ -22,6 +22,7 @@ function moveMeta(mv) {
   if (mv.cd) parts.push(`cd ${mv.cd}`);
   if (mv.once) parts.push('once per battle');
   if (mv.uses) parts.push(`${mv.uses} uses per battle`);
+  if (mv.free) parts.push("doesn't use the turn");
   return parts.join(' · ');
 }
 
@@ -42,11 +43,15 @@ function chipsHtml(u) {
   // Taste test: how many times Chomper has bitten this enemy.
   if (u.tasted) chips.push(`<span class="chip bad" title="Chomper's hits on it are ${u.tasted * 25}% stronger">Tasted ${u.tasted}</span>`);
   // World 2.
+  // Water (world 3): standing in it.
+  if (inWaterOf(u)) chips.push(`<span class="chip" title="In the ${B.water} water">In water</span>`);
   if (has(u, 'swarm')) chips.push(`<span class="chip good">${puffCount(u)} puffs</span>`);
   if (has(u, 'growth')) chips.push(`<span class="chip good" title="${SUN_STAGES[u.stage].sun} sun a turn">Stage ${u.stage + 1}</span>`);
   if (u.lives) chips.push('<span class="chip good" title="Comes straight back the next time it falls">Extra life</span>');
   if (u.puffRiders) chips.push(`<span class="chip good" title="Lent puffs hit along with its attacks">Puff x${u.puffRiders}</span>`);
   if (u.enraged) chips.push('<span class="chip bad" title="Power and speed 15 for the rest of the battle">Enraged</span>');
+  // High noon: the enemy a plant has locked onto.
+  if (B && !u.plant && B.allies.some(a => !a.down && a.lockOn === u && has(a, 'highNoon'))) chips.push('<span class="chip bad" title="High noon: the locked-on plant must shoot it">Locked on</span>');
   return chips.join('');
 }
 
@@ -68,7 +73,7 @@ function unitCard(u, targets) {
     <pre class="spr">${spriteHtml(spriteKey(u))}</pre>
     <div class="ubody">
       <div class="uname ${color}">${esc(u.name)}${lvl}</div>
-      ${u.grave ? '' : `<div class="bar hp ${pct < 30 ? 'low' : ''} ${segs ? 'segs' : ''}"${segs}><i style="width:${pct}%"></i><b>${Math.max(0, u.hp)}/${u.maxHp}</b></div>`}
+      ${allArmor(u) ? '' : `<div class="bar hp ${pct < 30 ? 'low' : ''} ${segs ? 'segs' : ''}"${segs}><i style="width:${pct}%"></i><b>${Math.max(0, u.hp)}/${u.maxHp}</b></div>`}
       ${armor}
       <div class="chips">${u.down ? '<span class="chip bad">wilted</span>' : chipsHtml(u)}</div>
     </div>
@@ -98,7 +103,7 @@ function render() {
   const targets = B.phase === 'target' ? validTargets(u, moveFor(u, B.pick)) : [];
   $('b-title').textContent = `${B.def.name}`;
   const area = areaText(B.def);
-  $('b-wave').textContent = `Wave ${B.wave + 1}/${B.def.waves.length} · Round ${Math.max(1, B.round)}${area ? ` · ${area}` : ''}`;
+  $('b-wave').textContent = `Wave ${B.wave + 1}/${B.def.waves.length} · Round ${Math.max(1, B.round)}${area ? ` · ${area}` : ''}${B.water ? ` (${B.water})` : ''}${B.ice ? ` · Icy floor (${B.ice} round${B.ice > 1 ? 's' : ''})` : ''}`;
   $('b-sun').textContent = `SUN ${B.sun}`;
   // Puff shroom's Guard wall stands in front of the team.
   const wall = B.wall > 0 ? `<div class="wall">Puff wall: ${B.wall} HP (takes hits for any plant)</div>` : '';
