@@ -1,7 +1,7 @@
 /* =====================================================================
    random.js: Random mode (owner, 2026-12-20).
 
-   A save file can be started in Random mode with four toggles:
+   A save file can be started in Random mode with these toggles:
      unlocks    'off', 'rewards' (the plant each battle gives is shuffled)
                 or 'all' (the 3 starting plants are random too)
      moves      every plant learns random moves from all plants' (and
@@ -10,6 +10,10 @@
                 shares one, and a few are left out each game
      zombies    every zombie type is swapped for another everywhere it
                 appears; bosses and rogues swap among themselves
+     gimmicks   every battle with gimmicks (night, graves, hail) rolls
+                new ones, as many as it had
+     experimental  the things not in the game yet (world 3) join all
+                of the pools above
    rollRandom() makes all those choices ONCE, when the file is started,
    and they're saved in the file (`progress.random`), so they never
    change while you play it.
@@ -35,16 +39,46 @@
 // one gives a shuffled plant instead.
 const REWARD_BATTLES = Object.keys(BATTLES).filter(k => BATTLES[k].unlock);
 
-// The pool random moves are picked from: every move a plant can learn,
-// plus every zombie move (owner, 2026-12-20). Big puff's sun version comes
-// with Big puff (right-click), so it isn't in the pool on its own.
-const PLANT_MOVES = [...new Set(Object.values(PLANTS).flatMap(p => p.learn.map(([, m]) => m)))];
-const ZOMBIE_MOVES = [...new Set(Object.values(ZOMBIES).flatMap(z => z.moves))].filter(m => !PLANT_MOVES.includes(m));
-const RANDOM_POOL = PLANT_MOVES.concat(ZOMBIE_MOVES);
+// Experimental features (owner, 2026-12-21: "include experimental
+// features in randomizer"): a Random file can choose to include the
+// things that are coded but not in the game yet (`unreleased`, world 3):
+// their plants, moves, abilities, zombies and statuses join the random
+// pools, and water joins Random gimmicks. Without it they stay out.
+const ALL_PLANTS = Object.keys(PLANTS);
+const isExperimental = prog => !!(prog && prog.random && prog.random.experimental);
 
-// Free, no-cooldown attacks. With random moves a plant's first move is
-// always one of these, so it can always attack.
-const BASIC_MOVES = RANDOM_POOL.filter(m => MOVES[m].power && !MOVES[m].sun && !MOVES[m].cd);
+// plantList(): every plant a file can find (the Team screen and the save
+// file list count these).
+function plantList(prog = progress) {
+  return isExperimental(prog) ? ALL_PLANTS : PLANT_ORDER;
+}
+
+// poolsFor(experimental): the pools Random mode picks from.
+//   plants   the plants that get random kits and can be handed out
+//   moves    every move a plant can learn, plus every zombie move (owner,
+//            2026-12-20). Big puff's sun version comes with Big puff
+//            (right-click), so it isn't in the pool on its own.
+//   basics   free, no-cooldown attacks. With random moves a plant's first
+//            move is always one of these, so it can always attack.
+//   regular / big   the zombies Random zombies swaps (see below)
+function poolsFor(experimental) {
+  const plants = experimental ? ALL_PLANTS : PLANT_ORDER;
+  const zombies = Object.keys(ZOMBIES).filter(id => experimental || !ZOMBIES[id].unreleased);
+  const plantMoves = [...new Set(plants.flatMap(id => PLANTS[id].learn.map(([, m]) => m)))];
+  const zombieMoves = [...new Set(zombies.flatMap(id => ZOMBIES[id].moves))].filter(m => !plantMoves.includes(m));
+  const moves = plantMoves.concat(zombieMoves);
+  return {
+    plants, moves,
+    basics: moves.filter(m => MOVES[m].power && !MOVES[m].sun && !MOVES[m].cd),
+    regular: zombies.filter(id => !ZOMBIES[id].boss && !ZOMBIES[id].rogue && !ZOMBIES[id].grave),
+    big: zombies.filter(id => ZOMBIES[id].boss || ZOMBIES[id].rogue),
+  };
+}
+// The normal pools, without experimental features.
+const NORMAL_POOLS = poolsFor(false);
+const PLANT_MOVES = NORMAL_POOLS.moves.filter(m => PLANT_ORDER.some(id => PLANTS[id].learn.some(([, x]) => x === m)));
+const RANDOM_POOL = NORMAL_POOLS.moves;
+const BASIC_MOVES = NORMAL_POOLS.basics;
 
 // Zombie abilities a plant can get with random abilities (owner,
 // 2026-12-20: "allow zombie abilities on plants"), keyed by the zombie
@@ -68,8 +102,28 @@ const ZOMBIE_ABILITIES = {
 // big ones (the two bosses and the two rogues) are shuffled among
 // themselves. The Backup Dancers are swapped too, so whoever calls backup
 // calls whatever the dancers became. Graves aren't zombies: they stay.
-const REGULAR_ZOMBIES = Object.keys(ZOMBIES).filter(id => !ZOMBIES[id].boss && !ZOMBIES[id].rogue && !ZOMBIES[id].grave);
-const BIG_ZOMBIES = Object.keys(ZOMBIES).filter(id => ZOMBIES[id].boss || ZOMBIES[id].rogue);
+// (`regular` and `big` in poolsFor; experimental zombies only with that option.)
+
+// Random gimmicks (owner, 2026-12-21: "like zombies, each gimmick is
+// rolled for each level that contains one"): a battle that has gimmicks
+// gets the same number of them, each one rolled at random (no gimmick
+// twice in one battle). Battles without gimmicks stay plain. Water only
+// joins with experimental features.
+const GIMMICKS = ['night', 'graves', 'hail'];
+const EXPERIMENTAL_GIMMICKS = ['water'];
+const ALL_GIMMICKS = GIMMICKS.concat(EXPERIMENTAL_GIMMICKS);
+const GIMMICK_BATTLES = Object.keys(BATTLES).filter(k => ALL_GIMMICKS.some(g => BATTLES[k][g]));
+
+// battleDef(key): a battle as this file plays it (with its random
+// gimmicks, if the file has them). The map and the battle both use it.
+function battleDef(key, prog = progress) {
+  const d = BATTLES[key];
+  const g = prog && prog.random && prog.random.gimmickMap && prog.random.gimmickMap[key];
+  if (!g) return d;
+  const out = Object.assign({}, d);
+  ALL_GIMMICKS.forEach(n => { out[n] = g.includes(n); });
+  return out;
+}
 
 // The zombie that really shows up for a zombie in a battle's waves.
 function zombieFor(id, prog = progress) {
@@ -77,17 +131,31 @@ function zombieFor(id, prog = progress) {
   return (r && r.zombieMap && r.zombieMap[id]) || id;
 }
 
-// rollRandom({ unlocks, moves, abilities, zombies }): the random choices
-// for a new file. Returns null for a normal game (everything off).
+// rollRandom({ unlocks, moves, abilities, zombies, gimmicks, experimental }):
+// the random choices for a new file. Returns null for a normal game
+// (everything off; experimental alone changes nothing to pick).
 function rollRandom(opts) {
-  const r = { unlocks: opts.unlocks || 'off', moves: !!opts.moves, abilities: !!opts.abilities, zombies: !!opts.zombies };
-  if (r.unlocks === 'off' && !r.moves && !r.abilities && !r.zombies) return null;
-  // Zombies: a shuffle of the regular ones and one of the big ones.
+  const r = { unlocks: opts.unlocks || 'off', moves: !!opts.moves, abilities: !!opts.abilities, zombies: !!opts.zombies,
+    gimmicks: !!opts.gimmicks, experimental: !!opts.experimental };
+  if (r.unlocks === 'off' && !r.moves && !r.abilities && !r.zombies && !r.gimmicks) return null;
+  const P = poolsFor(r.experimental);
+  // Zombies: a shuffle of the regular ones and one of the big ones. With
+  // experimental features the shuffle has more types than the battles
+  // use, so some (new ones too) can show up in place of the old ones.
   r.zombieMap = {};
   if (r.zombies) {
-    [REGULAR_ZOMBIES, BIG_ZOMBIES].forEach(list => {
+    [P.regular, P.big].forEach(list => {
       const to = shuffle(list.slice());
       list.forEach((id, i) => { r.zombieMap[id] = to[i]; });
+    });
+  }
+  // Gimmicks: each battle with gimmicks rolls the same number of new ones.
+  r.gimmickMap = {};
+  if (r.gimmicks) {
+    const list = r.experimental ? ALL_GIMMICKS : GIMMICKS;
+    GIMMICK_BATTLES.forEach(k => {
+      const n = ALL_GIMMICKS.filter(g => BATTLES[k][g]).length;
+      r.gimmickMap[k] = shuffle(list.slice()).slice(0, n);
     });
   }
   // Abilities: shuffle which ability each plant gets, from the plants'
@@ -95,8 +163,8 @@ function rollRandom(opts) {
   // abilities than plants, so each game a few are left out; none repeat.
   // `r.ability[id]` is whose ability it is (a plant or a zombie id).
   r.ability = {};
-  const owners = shuffle(PLANT_ORDER.concat(Object.keys(ZOMBIE_ABILITIES)));
-  PLANT_ORDER.forEach((id, i) => { r.ability[id] = r.abilities ? owners[i] : id; });
+  const owners = shuffle(P.plants.concat(Object.keys(ZOMBIE_ABILITIES)));
+  P.plants.forEach((id, i) => { r.ability[id] = r.abilities ? owners[i] : id; });
   // Moves: as many as the ability's owner learns, at the same levels.
   // The first is a basic attack; the rest are any moves from the pool.
   // No move is given out twice, to any plant (owner, 2026-12-20: "not
@@ -105,10 +173,10 @@ function rollRandom(opts) {
   r.learn = {};
   if (r.moves) {
     // Each plant's basic attack is set aside first, so none run out.
-    const basics = shuffle(BASIC_MOVES.slice());
-    const firsts = PLANT_ORDER.map((id, i) => basics[i] || pick(BASIC_MOVES));
-    const pool = shuffle(RANDOM_POOL.filter(m => !firsts.includes(m)));
-    PLANT_ORDER.forEach((id, n) => {
+    const basics = shuffle(P.basics.slice());
+    const firsts = P.plants.map((id, i) => basics[i] || pick(P.basics));
+    const pool = shuffle(P.moves.filter(m => !firsts.includes(m)));
+    P.plants.forEach((id, n) => {
       // A zombie's ability has no move list, so the plant gets a full kit.
       const levels = (PLANTS[r.ability[id]] ? PLANTS[r.ability[id]].learn : FULL_KIT).map(([at]) => at);
       const rest = pool.splice(0, levels.length - 1);
@@ -116,11 +184,14 @@ function rollRandom(opts) {
     });
   }
   // Unlocks: 'rewards' shuffles the plants the battles give; 'all' also
-  // picks 3 random starters from every plant.
+  // picks 3 random starters from every plant. With experimental features
+  // the new plants join the shuffle, so a few of the usual rewards are
+  // left out instead.
   r.starters = STARTERS.slice();
   r.rewards = {};
   if (r.unlocks !== 'off') {
-    const plants = r.unlocks === 'all' ? shuffle(PLANT_ORDER.slice()) : shuffle(REWARD_BATTLES.map(k => BATTLES[k].unlock));
+    const extra = r.experimental ? ALL_PLANTS.filter(id => PLANTS[id].unreleased) : [];
+    const plants = r.unlocks === 'all' ? shuffle(P.plants.slice()) : shuffle(REWARD_BATTLES.map(k => BATTLES[k].unlock).concat(extra));
     if (r.unlocks === 'all') r.starters = plants.splice(0, STARTERS.length);
     REWARD_BATTLES.forEach((k, i) => { r.rewards[k] = plants[i]; });
   }
@@ -206,5 +277,7 @@ function randomText(r) {
   if (r.moves) parts.push('moves');
   if (r.abilities) parts.push('abilities');
   if (r.zombies) parts.push('zombies');
+  if (r.gimmicks) parts.push('gimmicks');
+  if (r.experimental) parts.push('experimental');
   return `Random (${parts.join(', ')})`;
 }

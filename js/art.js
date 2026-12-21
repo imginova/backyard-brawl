@@ -264,37 +264,46 @@ ddddddddddddd`,
 
    sssss`,
   },
+  // Block buster follows the official Blockbuster (PvZ Heroes): a spiky
+  // green bush with yellow stripes and curling teal vines, angry eyes and
+  // gritted teeth, sitting on a broken purple gravestone.
   blockbuster: {
-    pal: { a: '#b8a27a', g: STEM, k: EYE, m: '#7d6a4a' },
+    pal: { a: '#3fa13a', y: '#ffe94a', t: '#2f9a9a', k: EYE, w: '#f4f1e8', p: '#8a7aa8' },
     art: art`
-  _____
- [|o o|]
- [| = |]=@
-  \___/
-   ||| `,
+ @, /^\ ,@
+ /^^^^^^^\
+< \o   o/ >
+<  [WWW]  >
+ \/\/\/\/\
+  _[#][#]_ `,
     ink: art`
-  mmmmm
- m k k m
- m  k  mggg
-  mmmmm
-   ggg`,
+ tt  y  tt
+   y   y
+   k   k
+y  wwwww  y
+   y   y
+  ppppppppp`,
   },
+  // Peconalith follows the official Pecanolith (PvZ Heroes): a dark stone
+  // shaped like a Tall-nut crossed with a tombstone, with two big round
+  // hollow eyes and grooves down its lower half, standing in a mound of
+  // dirt with a bone in it.
   peconalith: {
-    pal: { a: '#a89a86', k: '#ffd76a', d: '#6f6455' },
+    pal: { a: '#a7a2b8', m: '#6c6780', b: '#8a5a2e', w: '#f4f1e8' },
     art: art`
-   ____
-  /    \
- | o  o |
- |  /\  |
- |  --  |
- |______| `,
+  .----.
+ /      \
+ | ()() |
+ |      |
+ | |  | |
+~~~~o=o~~~ `,
     ink: art`
 
-  d    d
- d k  k d
- d  dd  d
- d  dd  d
- dddddddd`,
+
+
+
+   m  m
+bbbbwwwbbb`,
   },
   torchwood: {
     pal: { a: '#8a5a32', f: '#ff8a2a', y: '#ffd21f', k: EYE },
@@ -309,6 +318,63 @@ ddddddddddddd`,
  f yyy f
   k   k
    kkk`,
+  },
+
+  // ================= WORLD 3 (not in the game yet) =================
+  // Dual Pistol Acorn: a cowboy acorn with a pistol in each hand.
+  // Follows the official Dual Pistol Pinecone (PvZ 2, Chinese version):
+  // a cap of pinecone scales with a little stem, a sure-of-itself look and
+  // two scaly pinecone fists for pistols.
+  acorn: {
+    pal: { a: '#d8913a', c: '#a0602a', s: '#6e4a26', f: '#b8712e', k: EYE },
+    art: art`
+     ,
+   /vvvv\
+  (vvvvvv)
+{(|\o  o/|)}
+  \   ~  /
+   '----' `,
+    ink: art`
+     s
+   cccccc
+  cccccccc
+ff  k  k  ff`,
+  },
+  // Ice pea and Fire pea (world 3, not in the game yet): Peashooters with a
+  // snowflake or a flame.
+  icepea: {
+    pal: { a: '#9fd8ff', w: '#f4fbff', g: STEM, k: EYE },
+    art: art`
+    ___
+ * /   \___
+  (  o  ___)*
+   \___/
+     |
+  \__|__/ `,
+    ink: art`
+
+ w
+     k      w
+
+     g
+  ggggggg`,
+  },
+  firepea: {
+    pal: { a: '#ff8a2a', f: '#ff4a1a', y: '#ffd21f', b: '#357f27', g: STEM, k: EYE },
+    art: art`
+    ^^^
+ ~ /   \___
+  (  o  ___)@
+   \___/
+     |
+  \__|__/ `,
+    ink: art`
+    yfy
+ b
+     k      f
+
+     g
+  ggggggg`,
   },
 
   // ================= ZOMBIES =================
@@ -443,6 +509,54 @@ aRRRRWRR
  nddddnc
    p   p`,
   },
+  // Ice Cube Zombie (world 3, not in the game yet): frozen in a block.
+  icecube: {
+    pal: { ...ZOMBIE_PAL, i: '#bfe6ff', I: '#7fc4f0' },
+    art: art`
+  .-----.
+  |(x_o)|
+~=|[V] |
+  |_____|
+   /   \ `,
+    ink: art`
+  iiiiiii
+  iIk kIi
+acIIwrwIi
+  iiiiiii
+   p   p`,
+  },
+  // Zomboni (world 3, not in the game yet): a zombie driving an ice machine.
+  zomboni: {
+    pal: { ...ZOMBIE_PAL, m: '#9aa7b8', d: '#4a4f58' },
+    art: art`
+  ,,,
+ (x_o)_____
+|=[V]=|   |
+|_________|
+ (O)   (O)`,
+    ink: art`
+  hhh
+  k k mmmmm
+mmwrwmm   m
+mmmmmmmmmmm
+ ddd   ddd`,
+  },
+  // Bobsled Rider: a plain zombie in a bobsled helmet.
+  rider: {
+    pal: { ...ZOMBIE_PAL, b: '#7fb0e0' },
+    art: art`
+   .---.
+   (x_o)
+~==/[V]\
+   |   |
+   /   \ `,
+    ink: art`
+   bbbbb
+    k k
+acccwrwc
+   c   c
+   p   p`,
+  },
   // Newspaper Zombie once its paper is gone: angry.
   newspaperMad: {
     pal: { ...ZOMBIE_PAL, R: '#ff4a3a' },
@@ -518,22 +632,23 @@ acccwrwc
    p   p`,
   },
   // The rogue Peconalith: the same idol, angry red.
+  // The same stone with angry brows and glowing red eyes.
   roguepeco: {
-    pal: { a: '#e0a0a0', k: '#ff6f8a', d: '#c0304a' },
+    pal: { a: '#e0a0a0', k: '#ff6f8a', m: '#c0304a', b: '#8a5a2e', w: '#f4f1e8' },
     art: art`
-   ____
-  /    \
- | >  < |
- |  /\  |
- |  --  |
- |______| `,
+  .----.
+ / \  / \
+ | ()() |
+ |      |
+ | |  | |
+~~~~o=o~~~ `,
     ink: art`
 
-  d    d
- d k  k d
- d  dd  d
- d  dd  d
- dddddddd`,
+   m  m
+   kkkk
+
+   m  m
+bbbbwwwbbb`,
   },
   grave: {
     pal: { a: '#8f949a', d: '#5f646a' },
@@ -555,7 +670,7 @@ dddddddddd`,
 DRAWINGS.footballer = DRAWINGS.football;
 
 // The drawing to use once a zombie's armor is gone.
-const BARE = { cone: 'basic', bucket: 'basic', football: 'footballBare', footballer: 'footballBare', newspaper: 'newspaperMad' };
+const BARE = { cone: 'basic', bucket: 'basic', football: 'footballBare', footballer: 'footballBare', newspaper: 'newspaperMad', icecube: 'basic' };
 
 // spriteKey(u): which drawing a battle unit uses right now.
 function spriteKey(u) {

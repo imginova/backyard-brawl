@@ -38,8 +38,8 @@
   --c-puff: #c79be8;
   --c-sunshroom: #f2b632;
   --c-fume: #b08ad8;
-  --c-block: #c8b088;
-  --c-peco: #b8ab96;
+  --c-block: #6fbe45;
+  --c-peco: #b3aec6;
   --c-torch: #ff9a4a;
   --c-paper: #d8d4c8;
   --c-bone: #e8e4d8;
@@ -47,6 +47,13 @@
   --c-disco: #e0d0ff;
   --c-dancer: #b8b0e8;
   --c-grave: #8f949a;
+  /* World 3 (not in the game yet) */
+  --c-acorn: #c08a4a;
+  --c-icecube: #bfe6ff;
+  --c-zomboni: #9aa7b8;
+  --c-rider: #7fb0e0;
+  --c-icepea: #9fd8ff;
+  --c-firepea: #ff8a2a;
 
   --display: 'VT323', ui-monospace, monospace;
   --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
@@ -83,6 +90,9 @@ pre { margin: 0; font-family: var(--mono); }
 .c-block { color: var(--c-block); } .c-peco { color: var(--c-peco); } .c-torch { color: var(--c-torch); }
 .c-paper { color: var(--c-paper); } .c-bone { color: var(--c-bone); } .c-flag { color: var(--c-flag); }
 .c-disco { color: var(--c-disco); } .c-dancer { color: var(--c-dancer); } .c-grave { color: var(--c-grave); }
+.c-acorn { color: var(--c-acorn); } .c-icecube { color: var(--c-icecube); }
+.c-zomboni { color: var(--c-zomboni); } .c-rider { color: var(--c-rider); }
+.c-icepea { color: var(--c-icepea); } .c-firepea { color: var(--c-firepea); }
 
 /* ---- Title ---- */
 #scr-title { text-align: center; padding-top: 40px; }

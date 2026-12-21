@@ -85,6 +85,8 @@ function startNewGame() {
       moves: $('f-moves').checked,
       abilities: $('f-abilities').checked,
       zombies: $('f-zombies').checked,
+      gimmicks: $('f-gimmicks').checked,
+      experimental: $('f-experimental').checked,
     });
     if (!random) { $('f-newMsg').textContent = 'Turn on at least one random option (or pick Normal).'; return; }
   }
@@ -256,6 +258,7 @@ function areaText(def) {
   if (def.night) parts.push(`Night: ${SUN_INCOME - NIGHT_SUN_CUT} sun a round`);
   if (def.graves) parts.push('Graves');
   if (def.hail) parts.push('Hail');
+  if (def.water) parts.push('Water');
   return parts.join(' · ');
 }
 
@@ -263,7 +266,7 @@ function areaText(def) {
 const zombieList = wave => wave.map(id => ZOMBIES[zombieFor(id)].name).join(', ');
 
 function openPrebattle(key) {
-  const def = BATTLES[key];
+  const def = battleDef(key);   // with Random gimmicks, this file's gimmicks
   // A battle with `needs` (the Night Yard's boss) waits for those first.
   const left = (def.needs || []).filter(k => !progress.beaten[k]);
   if (left.length) {
@@ -303,8 +306,11 @@ function goTeam() {
 }
 
 function renderTeam() {
-  const ownedCount = PLANT_ORDER.filter(id => progress.owned[id]).length;
-  $('t-count').textContent = `Team ${teamIds().length}/${MAX_TEAM} · Plants found ${ownedCount}/${PLANT_ORDER.length}`;
+  // plantList(): every plant this file can find (experimental ones too, in
+  // a Random file that includes them; random.js).
+  const plants = plantList();
+  const ownedCount = plants.filter(id => progress.owned[id]).length;
+  $('t-count').textContent = `Team ${teamIds().length}/${MAX_TEAM} · Plants found ${ownedCount}/${plants.length}`;
   // The lineup comes first, in battle order, with ^ and v to reorder it.
   // Then the plants on the bench, then the ones not found yet.
   const team = teamIds();
@@ -325,8 +331,8 @@ function renderTeam() {
       <button class="ttoggle ${inTeam ? 'on' : ''}" data-team="${id}">${inTeam ? 'In team' : 'Bench'}</button>
     </div>`;
   };
-  const bench = PLANT_ORDER.filter(id => progress.owned[id] && !team.includes(id));
-  const missing = PLANT_ORDER.filter(id => !progress.owned[id]);
+  const bench = plants.filter(id => progress.owned[id] && !team.includes(id));
+  const missing = plants.filter(id => !progress.owned[id]);
   $('t-list').innerHTML = '<div class="thead">Lineup (battle order)</div>'
     + team.map((id, i) => row(id, i)).join('')
     + (bench.length ? '<div class="thead">Bench</div>' + bench.map(id => row(id, -1)).join('') : '')

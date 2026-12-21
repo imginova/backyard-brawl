@@ -30,6 +30,10 @@ function baseUnit(o) {
     lives: 0, puffRiders: 0, stage: 0, stageTurns: 0, enraged: false, usesLeft: {},
     // Swarm's HP per puff, Growth's starting stats, and Flame shift's forms.
     puffHp: 0, growBase: null, blazeForm: null, unblazed: null,
+    // High noon's locked-on enemy, and free moves used this turn (Reload).
+    lockOn: null, freeUsed: {},
+    // Water (world 3): is it standing in the water? (null = not set yet)
+    inWater: null,
   }, o);
 }
 
@@ -59,17 +63,25 @@ function makeZombie(id) {
 
 // ---- Small lookups ------------------------------------------------------
 // A unit's ability. It changes in a blazing form (Flame shift).
-const passiveOf = u => (u.blaze ? u.blazeForm.passive : u.def.passive) || {};
+// Disabled (Crippling shot): no ability at all while it lasts.
+const passiveOf = u => (u.st && u.st.disabled ? {} : (u.blaze ? u.blazeForm.passive : u.def.passive) || {});
 const has = (u, flag) => !!passiveOf(u)[flag];
 const isBig = t => t.boss || t.rogue;   // bosses and rogue plants
+// Graves and the Zomboni are nothing but armor: every hit goes into it.
+const allArmor = t => !!(t.grave || t.def.allArmor);
 // alliesOf: the unit's own side (living only, unless withDown is true).
 // Graves stand on the zombies' side but aren't anyone's ally.
 const alliesOf = (u, withDown) => (u.side === 'ally' ? B.allies : B.foes).filter(a => (withDown || !a.down) && !a.grave);
 // livingFoes: the other side, minus anyone who can't be targeted right
 // now (a Squash in the air). Plants can target graves; zombies never do.
 const livingFoes = u => (u.side === 'ally' ? B.foes : B.allies).filter(t => !t.down && !t.airborne);
-const speedOf = u => u.spd * (u.st.slow ? SLOW_MULT : 1) * (u.st.fast ? FAST_MULT : 1);
-const debuffCount = t => DEBUFFS.filter(k => t.st[k]).length;
+const speedOf = u => u.spd * (u.st.slow ? SLOW_MULT : 1) * (u.st.fast ? FAST_MULT : 1) * (inWaterOf(u, 'cold') ? WATER_COLD_SPEED : 1);
+// Water: is this unit in the water, and (if given) is the water that temperature?
+const inWaterOf = (u, temp) => !!(B && B.water && u.inWater && (!temp || B.water === temp));
+// The debuffs this file knows (Disco baller, Plague, Fester and Choke use
+// it): experimental ones too in a Random file that includes them.
+const debuffList = () => (isExperimental(progress) ? ALL_DEBUFFS : DEBUFFS);
+const debuffCount = t => debuffList().filter(k => t.st[k]).length;
 const buffCount = t => Object.keys(t.st).filter(k => !STATUS[k].bad).length + (t.enraged ? 1 : 0);
 const armorName = t => t.def.armorName || ({ cone: 'cone', bucket: 'bucket', football: 'helmet' }[t.id] || 'shield');
 // Swarm: how many puffs are left (a damaged puff still counts).
@@ -100,18 +112,23 @@ function later(fn, ms) {
 
 // ---- Starting a battle ----------------------------------------------------
 function startBattle(key) {
-  const def = BATTLES[key];
+  const def = battleDef(key);   // the battle, with this file's Random gimmicks (random.js)
   B = {
     key, def, wave: 0, round: 0, sun: SUN_START, token: Math.random(),
     allies: teamIds().map(makePlant), foes: [], queue: [], actor: null,
     phase: 'busy', pick: null, log: [], over: false, xp: 0, tally: new Map(), info: '',
     wall: 0,   // Puff shroom's Guard: a wall that takes hits for the whole team
+    // Water (world 3): null when the battle has none, else 'normal', 'hot' or 'cold'.
+    water: def.water ? 'normal' : null,
+    // Icy floor (world 3): rounds it has left (0 = none). The Zomboni makes it.
+    ice: 0,
   };
   say(`${def.name}! Wave 1 of ${def.waves.length}.`);
   // Area effects (world 2): say which ones this battle has.
   if (def.night) say(`It's night: only ${SUN_INCOME - NIGHT_SUN_CUT} sun a round.`);
   if (def.hail) say('Hail is falling: everyone but ice takes a little damage every round.');
   if (def.graves) say('Graves stand among the zombies. Break them before the last wave, or they turn into zombies!');
+  if (def.water) say('Water! Zombies wade in it; plants step in when they make contact. Electric splashes through it, fire heats it, cold chills it.');
   spawnWave(0);
   show('battle');
   render();
@@ -132,6 +149,14 @@ function spawnWave(i) {
     graves = graves.map(() => makeZombie(pick(['basic', 'cone', 'bucket'])));
   }
   B.foes = [...graves, ...wave];
+  // Water: zombies start in it (graves don't count); the Ice Cube Zombie
+  // turns the water cold when it shows up.
+  if (B.water) {
+    B.foes.forEach(z => { if (!z.grave && z.inWater == null) z.inWater = true; });
+    if (wave.some(z => z.def.chills)) setWater('cold');
+  }
+  // Zomboni: lays an icy floor when it shows up.
+  if (wave.some(z => z.def.icy)) makeIce();
   // Football Zombie's Charge: it goes first in its first round. A plant
   // with Charge (Random mode) gets it again at the start of every wave.
   [...B.foes, ...B.allies].forEach(z => { if (!z.down && has(z, 'charge')) { z.chargeReady = true; z.firstRounds = 1; } });
@@ -176,10 +201,13 @@ function nextRound() {
       const d = makeZombie('dancer');
       d.side = z.side;   // a plant's dancers are on the plants' side
       d.summoned = true;
+      if (B.water) d.inWater = true;   // called zombies wade in like the rest
       side.push(d);
     }
     say(`${z.name} calls ${n} backup dancer${n > 1 ? 's' : ''}!`);
   });
+  // Icy floor: a Zombie Bobsled Team may crash in (it can wilt a plant).
+  if (B.ice && iceRound()) return;
   // Graves never take a turn.
   const living = [...B.allies, ...B.foes].filter(u => !u.down && !u.grave);
   // Units with `firstRounds` (Snap, Charge) go before everyone else.
@@ -202,6 +230,9 @@ function startTurn(u) {
   B.actor = u;
   B.phase = 'busy';
   B.pick = null;
+  u.freeUsed = {};
+  // High noon (Dual Pistol Acorn): lock onto a random enemy each turn.
+  if (has(u, 'highNoon')) lockOn(u);
   if (has(u, 'sunny')) { addSun(SUNNY_SUN); say(`${u.name} makes ${SUNNY_SUN} sun.`); }
   // Sun shroom's Growth: sun on each of its turns, more as it grows.
   if (has(u, 'growth')) { const n = SUN_STAGES[u.stage].sun; addSun(n); say(`${u.name} makes ${n} sun.`); }
@@ -262,6 +293,14 @@ function endTurn(u) {
       hit(u.spikedBy, u, SPIKE_POWER, { type: 'sharp', noTaste: true, reaction: true });
       flushTally(u);
     }
+    // Water: hot water drains those in it; the Ice Cube Zombie's cube melts
+    // in hot water and refreezes in cold (1/8 of the full cube a turn).
+    if (inWaterOf(u, 'hot') && !u.down) loseHp(u, Math.max(1, Math.round(u.maxHp * WATER_HOT_DRAIN)), 'in the hot water');
+    if (u.def.iceCube && !u.down && u.armor > 0 && B.water) {
+      const n = Math.round(u.armorMax * ICE_CUBE_MELT);
+      if (B.water === 'hot') { u.armor = Math.max(0, u.armor - n); say(`${u.name}'s ice cube melts (-${n}).`); armorCheck(u); }
+      else if (B.water === 'cold' && u.armor < u.armorMax) { u.armor = Math.min(u.armorMax, u.armor + n); say(`${u.name}'s ice cube refreezes (+${n}).`); }
+    }
     // Swarm (Puff shroom) gains a puff after each of its turns.
     if (has(u, 'swarm') && !u.down) {
       u.hp += u.puffHp; u.maxHp += u.puffHp;
@@ -278,6 +317,8 @@ function endTurn(u) {
         if (k === 'armed') u.mineBy = null;
         if (k === 'provoked') u.provokedBy = null;
         if (k === 'spikes') u.spikedBy = null;
+        // Come and get me's extra life only lasts while its status does.
+        if (k === 'laststand' && u.lives > 0) u.lives--;
       }
     });
     Object.keys(u.cd).forEach(m => { if (--u.cd[m] <= 0) delete u.cd[m]; });
@@ -295,17 +336,26 @@ function endTurn(u) {
 function hit(src, t, power, o = {}) {
   if (!t || t.down) return 0;
   const type = o.type || 'blunt';
-  let d = power * src.atk / DAMAGE_DIV;
-  if (src.st.power || src.enraged) d *= POWER_MULT;   // enraged: Newspaper's Rage
-  if (src.st.rage) d *= RAGE_MULT;
-  if (o.contact && src.st.knuckles) d *= KNUCKLE_MULT; // Block buster's Knuckle up
-  if (src.st.weak) d *= WEAK_MULT;
-  if (has(src, 'strongWill')) d *= 2 - src.hp / src.maxHp;   // x1 at full health, up to x2
-  if (o.mult) d *= o.mult;
+  // `o.fixed`: an exact amount (water's electric splash), not from power.
+  let d = o.fixed != null ? o.fixed : power * src.atk / DAMAGE_DIV;
+  // Water: cold water makes those in it tougher.
+  if (inWaterOf(t, 'cold')) d /= WATER_COLD_DEF;
+  // Water douses fire: weaker if the attacker or the target stands in it.
+  if (type === 'fire' && (inWaterOf(src) || inWaterOf(t))) d *= WATER_FIRE_MULT;
+  // The attacker's boosts (a fixed amount, like the splash, has none).
+  if (o.fixed == null) {
+    if (inWaterOf(src, 'hot')) d *= WATER_HOT_ATK;   // hot water: those in it hit harder
+    if (src.st.power || src.enraged) d *= POWER_MULT;   // enraged: Newspaper's Rage
+    if (src.st.rage) d *= RAGE_MULT;
+    if (o.contact && src.st.knuckles) d *= KNUCKLE_MULT; // Block buster's Knuckle up
+    if (src.st.weak) d *= WEAK_MULT;
+    if (has(src, 'strongWill')) d *= 2 - src.hp / src.maxHp;   // x1 at full health, up to x2
+    if (o.mult) d *= o.mult;
+  }
   if (has(t, 'tough') && !['sharp', 'fire', 'explosion'].includes(type)) d *= TOUGH_MULT;
   if (t.st.brittle) d *= BRITTLE_MULT;
   // Chomper's Taste test: +25% for every earlier Chomper hit on this enemy.
-  const tastes = has(src, 'tasteTest') && !o.noTaste;
+  const tastes = has(src, 'tasteTest') && !o.noTaste && o.fixed == null;
   if (tastes) d *= 1 + TASTE_STEP * t.tasted;
   d = Math.max(1, Math.round(d));
 
@@ -327,19 +377,23 @@ function hit(src, t, power, o = {}) {
   //   Heavy (Squash): only half of a blunt hit goes into the armor.
   //   Armor buster (Block buster): its damage counts 1.5x against armor
   //   (Demolish: 2x), and a quarter of what it breaks becomes its shield.
-  //   Graves are nothing but armor (owner, 2026-12-20): every hit, even a
-  //   piercing or Heavy one, goes into it, and nothing goes past it.
+  //   Graves (and the Zomboni) are nothing but armor (owner, 2026-12-20):
+  //   every hit, even a piercing or Heavy one, goes into it, and nothing
+  //   goes past it.
   let toHp = left, soaked = 0;
-  if (t.armor > 0 && left > 0 && (!o.pierce || t.grave)) {
-    const part = has(src, 'heavy') && type === 'blunt' && !t.grave ? left / 2 : left;
-    const bust = has(src, 'armorBuster') ? (o.bust || ARMOR_BUST_MULT) : 1;
+  const solid = allArmor(t);
+  if (t.armor > 0 && left > 0 && (!o.pierce || solid)) {
+    const part = has(src, 'heavy') && type === 'blunt' && !solid ? left / 2 : left;
+    // Ice Cube Zombie's cube: fire melts it 1.5x faster, cold does 1/1.5.
+    const ice = t.def.iceCube ? (type === 'fire' ? ICE_CUBE_FIRE : type === 'ice' ? 1 / ICE_CUBE_FIRE : 1) : 1;
+    const bust = (has(src, 'armorBuster') ? (o.bust || ARMOR_BUST_MULT) : 1) * ice;
     soaked = Math.min(t.armor, Math.round(part * bust));
     t.armor -= soaked;
     toHp = Math.max(0, Math.round(left - soaked / bust));
-    const keep = bust > 1 ? Math.round(soaked * ARMOR_BUST_KEEP) : 0;
+    const keep = has(src, 'armorBuster') ? Math.round(soaked * ARMOR_BUST_KEEP) : 0;
     if (keep > 0 && !src.down) { src.armor += keep; src.armorMax = Math.max(src.armorMax, src.armor); src.armorBroken = false; }
   }
-  if (t.grave) toHp = 0;
+  if (solid) toHp = 0;
   t.hp -= toHp;
   if (has(t, 'swarm')) syncPuffs(t);
   t.flash = true;
@@ -353,6 +407,14 @@ function hit(src, t, power, o = {}) {
 
   // Blaze: every attack burns.
   if (has(src, 'blaze') && !t.down) addStatus(t, 'burn', 2);
+  // World 3: Frost (Ice pea) and Scorch (Fire pea) sometimes chill or burn,
+  // and Frosty / Fiery (the inspirations) make the next hit do it for sure.
+  if (!o.reaction && src.st && src.side !== t.side && !t.down) {
+    if (has(src, 'frost') && chance(FROST_CHANCE)) addStatus(t, 'slow', PROC_TURNS);
+    if (has(src, 'scorch') && chance(SCORCH_CHANCE)) addStatus(t, 'burn', PROC_TURNS);
+    if (src.st.frosty) { delete src.st.frosty; addStatus(t, 'slow', PROC_TURNS); }
+    if (src.st.fiery) { delete src.st.fiery; addStatus(t, 'burn', PROC_TURNS); }
+  }
   if (!o.reaction && src.side !== t.side) {
     if (ownMine) {
       t.armed = false;
@@ -369,7 +431,70 @@ function hit(src, t, power, o = {}) {
       if (reed) hit(reed, src, STATIC_POWER, { type: 'electric', reaction: true });
     }
   }
+  // Water: an electric attack splashes 1/4 of the damage it did onto
+  // everyone in the water on the target's side (the target too, if it's in
+  // the water). The splash itself doesn't splash again.
+  if (B.water && type === 'electric' && !o.reaction) {
+    const n = Math.round((toHp + soaked + walled) * WATER_SHOCK);
+    if (n > 0) (t.side === 'ally' ? B.allies : B.foes).filter(x => !x.down && x.inWater)
+      .forEach(x => hit(src, x, 0, { fixed: n, type: 'electric', reaction: true }));
+  }
   return toHp + soaked + walled;
+}
+
+// Water: change its temperature (fire heats it, cold chills it).
+function setWater(temp) {
+  if (!B.water || B.water === temp) return;
+  B.water = temp;
+  say(temp === 'hot' ? 'The water heats up!' : temp === 'cold' ? 'The water turns icy cold!' : 'The water settles.');
+}
+
+// ---- Icy floor (world 3) ------------------------------------------------------
+// makeIce(): the Zomboni lays (or renews) an icy floor for ICE_ROUNDS rounds.
+function makeIce() {
+  say(B.ice ? `The icy floor is renewed (${ICE_ROUNDS} rounds).` : `An icy floor spreads across the lawn (${ICE_ROUNDS} rounds)!`);
+  B.ice = ICE_ROUNDS;
+}
+
+// The Zombie Bobsled Team isn't a unit: it has no HP or speed and can't be
+// hit. It crashes into a random plant and splits into Bobsled Riders.
+const SLED = { name: 'Zombie Bobsled Team', atk: SLED_ATK, st: {}, def: {}, side: 'foe', down: true };
+
+// iceRound(): runs at the start of each round with an icy floor, before
+// the round's turn order is worked out (so the chill counts). A
+// Bobsled Team comes with SLED_CHANCE, but only one at a time: not while
+// the last team's riders are still standing. Then the ice loses a round.
+// Returns true if the battle ended (the crash wilted your last plant).
+function iceRound() {
+  // The ice chills every plant: Slowed for this round (owner, 2026-12-21).
+  // Bold (Peashooter) can't be debuffed, so it skips the chill. It's set
+  // here directly, not with addStatus, so the log gets one line, not one
+  // per plant every round.
+  const chilled = B.allies.filter(a => a.plant && !a.down);
+  const bold = chilled.filter(a => has(a, 'bold'));
+  chilled.filter(a => !bold.includes(a)).forEach(a => { a.st.slow = Math.max(a.st.slow || 0, 1); });
+  say(`The ice chills your plants: they're Slowed this round${bold.length ? ` (${bold.map(a => a.name).join(', ')} ${bold.length > 1 ? 'are' : 'is'} Bold and shrug${bold.length > 1 ? '' : 's'} it off)` : ''}.`);
+  if (!B.foes.some(z => z.sledRider && !z.down) && chance(SLED_CHANCE)) {
+    say('A Zombie Bobsled Team slides in on the ice!');
+    const plants = B.allies.filter(a => a.plant && !a.down && !a.airborne);
+    const t = pick(plants);
+    if (t) {
+      say(`It crashes into ${t.name}!`);
+      // `reaction`: the sled isn't a fighter, so mines and static don't aim at it.
+      hit(SLED, t, SLED_POWER, { type: 'blunt', contact: true, reaction: true });
+      flushTally();
+    }
+    for (let i = 0; i < SLED_RIDERS; i++) {
+      const r = makeZombie('rider');
+      r.sledRider = true;   // counted even if Random zombies swapped the rider
+      if (B.water) r.inWater = true;
+      B.foes.push(r);
+    }
+    say(`The bobsled splits into ${SLED_RIDERS} Bobsled Riders!`);
+    if (resolveEnd()) return true;
+  }
+  if (--B.ice <= 0) { B.ice = 0; say('The icy floor melts away.'); }
+  return false;
 }
 
 // Taste test: count one more Chomper hit on this enemy. The count lasts
@@ -389,13 +514,13 @@ function flushTally(only) {
 }
 
 // A unit's health for moves that take a share of it (Acid spit, Explode):
-// a grave's health is its armor.
-const healthOf = u => (u.grave ? u.armor : u.hp);
+// a grave's (or Zomboni's) health is its armor.
+const healthOf = u => (allArmor(u) ? u.armor : u.hp);
 
 function loseHp(u, n, why) {
   if (u.down || n <= 0) return;
   // A grave has no HP to lose: it comes off its armor instead.
-  if (u.grave) {
+  if (allArmor(u)) {
     u.armor = Math.max(0, u.armor - n);
     u.flash = true;
     say(`${u.name} loses ${n} ${armorName(u)} ${why}.`);
@@ -414,8 +539,8 @@ function armorCheck(t) {
     t.armor = 0;
     t.armorBroken = true;
     flushTally(t);
-    // A grave is only armor, so it falls when the armor is gone.
-    if (t.grave) { say(`${t.name} crumbles!`); wilt(t); return; }
+    // A grave (or Zomboni) is only armor, so it falls when the armor is gone.
+    if (allArmor(t)) { say(t.grave ? `${t.name} crumbles!` : `${t.name} breaks down!`); wilt(t); return; }
     say(t.plant ? `${t.name}'s shield is gone.` : `${t.name}'s ${armorName(t)} breaks!`);
     // Newspaper Zombie's Rage: Power and more speed for the rest of the battle.
     if (has(t, 'rage') && !t.enraged) {
@@ -495,12 +620,29 @@ function sizeSacrifice(u, t) {
 // the target. Spiked hits come from the one who threw it, and Provoked
 // makes the target aim at it (see validTargets).
 function discoDazzle(u, t) {
-  DEBUFFS.forEach(k => {
+  debuffList().forEach(k => {
     if (t.down || !chance(DISCO_STATUS_CHANCE)) return;
     if (!addStatus(t, k, k === 'stun' ? 1 : ZOMBIE_DEBUFF_TURNS)) return;
     if (k === 'spikes') t.spikedBy = u;
     if (k === 'provoked') t.provokedBy = u;
   });
+}
+
+// High noon (Dual Pistol Acorn): lock onto a random enemy (not a grave,
+// unless only graves are left). Reload calls this too.
+function lockOn(u) {
+  const foes = livingFoes(u);
+  const zombies = foes.filter(t => !t.grave);
+  u.lockOn = pick(zombies.length ? zombies : foes) || null;
+  if (u.lockOn) say(`${u.name} locks onto ${u.lockOn.name}.`);
+}
+
+// Come and get me: an extra life until the end of its next turn
+// (`laststand` takes it away again when it runs out), and it taunts.
+function comeAndGetMe(u) {
+  u.lives++;
+  addStatus(u, 'laststand', 1);
+  addStatus(u, 'taunt', 1);
 }
 
 // Holo spore: a random plant without an extra life gets one.
@@ -545,13 +687,22 @@ function addArmor(u, n) {
 function wilt(u) {
   if (u.down) return;
   flushTally(u);
+  // Bounty (Dual Pistol Acorn): taking it down pays out, even if it gets
+  // back up.
+  // Only on a zombie: a bounty on a plant (Disco baller with experimental
+  // features) pays nothing, since the zombies don't collect sun.
+  if (u.st.bounty && u.side === 'foe') { addSun(BOUNTY_SUN); say(`Bounty collected on ${u.name}: +${BOUNTY_SUN} sun!`); }
   // Peconalith's Idol (another living unit on the same side) brings it
   // straight back, as many times as it takes. Otherwise an extra life
-  // (Skeleton's Reanimate, Holo spore) does, once.
+  // (Skeleton's Reanimate, Holo spore, Come and get me) does, once.
   const idol = !u.grave && alliesOf(u).find(a => a !== u && has(a, 'idol'));
   if (idol || u.lives > 0) {
     if (!idol) u.lives--;
-    u.hp = u.maxHp; u.armor = 0; u.armorBroken = true; u.st = {}; u.puffRiders = 0;
+    // Idol saved it, so Come and get me's 1-turn life goes unused: drop it.
+    else if (u.st.laststand && u.lives > 0) u.lives--;
+    // A Zomboni's health is its armor, so it comes back with all of it.
+    const solid = allArmor(u);
+    u.hp = u.maxHp; u.armor = solid ? u.armorMax : 0; u.armorBroken = !solid; u.st = {}; u.puffRiders = 0;
     say(idol ? `${idol.name}'s Idol brings ${u.name} back!` : `${u.name} gets right back up!`);
     sfx.heal();
     return;
@@ -650,7 +801,7 @@ function detonate(u) {
 }
 
 function plague(u, t) {
-  DEBUFFS.forEach(k => {
+  debuffList().forEach(k => {
     if (!t.st[k]) return;
     livingFoes(u).filter(x => x !== t).forEach(x => {
       if (k === 'stun' && isBig(x)) return;
@@ -711,6 +862,7 @@ function canUse(u, id) {
   const mv = moveFor(u, id);
   if (u.used[id]) return 'used';
   if (mv.uses && usesLeft(u, id) <= 0) return 'used up';
+  if (mv.free && u.freeUsed[id]) return 'once per turn';
   if (u.cd[id]) return `wait ${u.cd[id]}`;
   if (u.plant && (mv.sun || 0) > B.sun) return `${mv.sun} sun`;
   if (mv.heal && u.blaze) return 'can\'t heal';
@@ -726,6 +878,9 @@ function validTargets(u, mv) {
     // while that one is still standing.
     const p = u.plant && u.st.provoked && u.provokedBy;
     if (p && !p.down && !p.airborne) return ok(p) ? [p] : [];
+    // High noon: its single-target moves must go to the locked-on enemy.
+    const l = u.plant && has(u, 'highNoon') && u.lockOn;
+    if (l && !l.down && !l.airborne) return ok(l) ? [l] : [];
     return livingFoes(u).filter(ok);
   }
   if (mv.target === 'ally') return alliesOf(u).filter(ok);
@@ -753,6 +908,18 @@ function doMove(u, id, t) {
     o.type = 'fire';
     o.mult = (o.mult || 1) * TORCH_MULT;
   }
+  // Water: an attack that makes contact steps the attacker into the water,
+  // one that doesn't steps it out. A fire attack heats the water, a cold
+  // (ice) one chills it.
+  if (B.water && mv.power) {
+    const was = !!u.inWater;
+    u.inWater = !!o.contact;
+    if (was !== u.inWater) say(`${u.name} ${u.inWater ? 'wades into' : 'climbs out of'} the water.`);
+    if (o.type === 'fire') setWater('hot');
+    if (o.type === 'ice') setWater('cold');
+  }
+  // Scorch (Fire pea): its attacks melt an icy floor.
+  if (B.ice && mv.power && has(u, 'scorch')) { B.ice = 0; say(`${u.name} melts the icy floor!`); }
   if (mv.use) mv.use(u, t);
   else {
     // Puff shroom: every puff uses a damaging move, all on the same target.
@@ -766,6 +933,12 @@ function doMove(u, id, t) {
   }
   if (mv.after && !u.down) mv.after(u, t);
   flushTally();
+  // A `free` move (Reload) doesn't use up the turn: pick again.
+  if (mv.free && !u.down) {
+    u.freeUsed[id] = true;
+    if (!resolveEnd()) { B.phase = 'pick'; render(); }
+    return;
+  }
   render();
   afterAction(u);
 }
@@ -913,6 +1086,9 @@ function winBattle() {
   B.phase = 'over';
   const first = !progress.beaten[B.key];
   progress.beaten[B.key] = true;
+  // A win in fewer rounds than the battle's `par` counts toward Dual
+  // Pistol Acorn's secret (world 3; no battle has a par yet).
+  if (B.def.par && B.round < B.def.par) progress.fastWins = Object.assign({}, progress.fastWins, { [B.key]: true });
   // A refight (a battle won before) gives REFIGHT_XP (half) of the XP.
   const xp = first ? B.xp : Math.round(B.xp * REFIGHT_XP);
   const bonus = Math.round(xp * TEAM_BONUS_XP);
