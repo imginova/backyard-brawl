@@ -24,8 +24,8 @@ Every file has one job, and every file starts with a comment explaining it.
 | `js/world.js` | The maps (the Lawn and the Night Yard), the signs and the battles (their waves and unlocks). |
 | `js/art.js` | The colored ASCII drawings of every character. |
 | `js/sound.js` | The beeps and booms (made in code, no sound files). |
-| `js/random.js` | Random mode: shuffles unlocks, moves and abilities, and works out each plant's random kit. |
-| `js/save.js` | The 5 save files, your progress, leveling up, learning moves, unlocking plants, the lineup. |
+| `js/random.js` | Random mode: shuffles unlocks, moves, abilities and zombies, and works out each plant's random kit. |
+| `js/save.js` | The 15 save files, your progress, leveling up, learning moves, unlocking plants, the lineup. |
 | `js/battle.js` | The battle rules: turns, damage, statuses, the zombie AI, winning and losing. |
 | `js/render.js` | Draws the battle screen. |
 | `js/screens.js` | The title, the map, the Team screen and the result box. |

@@ -1,13 +1,15 @@
 /* =====================================================================
    random.js: Random mode (owner, 2026-12-20).
 
-   A save file can be started in Random mode with three toggles:
+   A save file can be started in Random mode with four toggles:
      unlocks    'off', 'rewards' (the plant each battle gives is shuffled)
                 or 'all' (the 3 starting plants are random too)
      moves      every plant learns random moves from all plants' (and
                 zombies') moves, no move given out twice
      abilities  the abilities (plus 5 zombie ones) are shuffled: no plant
                 shares one, and a few are left out each game
+     zombies    every zombie type is swapped for another everywhere it
+                appears; bosses and rogues swap among themselves
    rollRandom() makes all those choices ONCE, when the file is started,
    and they're saved in the file (`progress.random`), so they never
    change while you play it.
@@ -61,11 +63,33 @@ const ZOMBIE_ABILITIES = {
   disco:      { name: 'Back up', desc: 'At the start of every round it calls Backup Dancers to fight for you, up to 2. They act on their own and don\'t count as plants.', backup: true },
 };
 
-// rollRandom({ unlocks, moves, abilities }): the random choices for a
-// new file. Returns null for a normal game (everything off).
+// Random zombies (owner, 2026-12-20): every regular zombie type is swapped
+// for another (shuffled, so each type still shows up somewhere), and the
+// big ones (the two bosses and the two rogues) are shuffled among
+// themselves. The Backup Dancers are swapped too, so whoever calls backup
+// calls whatever the dancers became. Graves aren't zombies: they stay.
+const REGULAR_ZOMBIES = Object.keys(ZOMBIES).filter(id => !ZOMBIES[id].boss && !ZOMBIES[id].rogue && !ZOMBIES[id].grave);
+const BIG_ZOMBIES = Object.keys(ZOMBIES).filter(id => ZOMBIES[id].boss || ZOMBIES[id].rogue);
+
+// The zombie that really shows up for a zombie in a battle's waves.
+function zombieFor(id, prog = progress) {
+  const r = prog && prog.random;
+  return (r && r.zombieMap && r.zombieMap[id]) || id;
+}
+
+// rollRandom({ unlocks, moves, abilities, zombies }): the random choices
+// for a new file. Returns null for a normal game (everything off).
 function rollRandom(opts) {
-  const r = { unlocks: opts.unlocks || 'off', moves: !!opts.moves, abilities: !!opts.abilities };
-  if (r.unlocks === 'off' && !r.moves && !r.abilities) return null;
+  const r = { unlocks: opts.unlocks || 'off', moves: !!opts.moves, abilities: !!opts.abilities, zombies: !!opts.zombies };
+  if (r.unlocks === 'off' && !r.moves && !r.abilities && !r.zombies) return null;
+  // Zombies: a shuffle of the regular ones and one of the big ones.
+  r.zombieMap = {};
+  if (r.zombies) {
+    [REGULAR_ZOMBIES, BIG_ZOMBIES].forEach(list => {
+      const to = shuffle(list.slice());
+      list.forEach((id, i) => { r.zombieMap[id] = to[i]; });
+    });
+  }
   // Abilities: shuffle which ability each plant gets, from the plants'
   // abilities plus the zombies' (owner, 2026-12-20). There are more
   // abilities than plants, so each game a few are left out; none repeat.
@@ -181,5 +205,6 @@ function randomText(r) {
   if (r.unlocks === 'all') parts.push('random plants');
   if (r.moves) parts.push('moves');
   if (r.abilities) parts.push('abilities');
+  if (r.zombies) parts.push('zombies');
   return `Random (${parts.join(', ')})`;
 }

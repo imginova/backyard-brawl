@@ -49,6 +49,7 @@ function makePlant(id) {
 }
 
 function makeZombie(id) {
+  id = zombieFor(id);   // Random zombies: the type it was swapped for (random.js)
   const d = ZOMBIES[id];
   const mult = d.rogue ? (d.hpMult || ROGUE_HP) : 1;
   return baseUnit({ id, side: 'foe', plant: false, def: d, name: d.name,
@@ -167,11 +168,14 @@ function nextRound() {
   [...B.foes, ...B.allies].filter(z => !z.down && has(z, 'backup')).forEach(z => {
     const side = z.side === 'ally' ? B.allies : B.foes;
     const max = z.side === 'ally' ? ALLY_DANCER_MAX : DANCER_MAX;
-    const n = max - side.filter(d => d.id === 'dancer' && !d.down).length;
+    // Count the backup it called (`summoned`): with Random zombies the
+    // dancers may have been swapped for another zombie type.
+    const n = max - side.filter(d => d.summoned && !d.down).length;
     if (n <= 0) return;
     for (let i = 0; i < n; i++) {
       const d = makeZombie('dancer');
       d.side = z.side;   // a plant's dancers are on the plants' side
+      d.summoned = true;
       side.push(d);
     }
     say(`${z.name} calls ${n} backup dancer${n > 1 ? 's' : ''}!`);

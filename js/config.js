@@ -18,7 +18,7 @@ const SUNNY_SUN = 25;    // Sunflower's "Sunny" ability: extra sun on each of it
 const WAIT_SUN = 15;     // "Soak up sun" (skipping a turn) gives this much
 const SUN_MAX = 999;     // the counter never goes above this
 
-const SAVE_FILES = 5;    // save files (owner, 2026-12-20); see save.js
+const SAVE_FILES = 15;   // save files (owner, 2026-12-20: 5, then "increase save file max to 15"); see save.js
 
 // ---- Team, moves and levels -------------------------------------------
 const MAX_TEAM = 5;      // plants you can bring into a battle
