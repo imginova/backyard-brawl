@@ -39,7 +39,7 @@ const STATUS = {
   poison:   { name: 'Poison',    desc: 'loses 5% max HP each turn', bad: true },
   burn:     { name: 'Burn',      desc: 'loses 6% max HP each turn', bad: true },
   stun:     { name: 'Stunned',   desc: 'skips its next turn', bad: true },
-  provoked: { name: 'Provoked',  desc: 'must attack Squash', bad: true },
+  provoked: { name: 'Provoked',  desc: 'must attack whoever provoked it', bad: true },
   fast:     { name: 'Fast',      desc: '50% more speed' },
   knuckles: { name: 'Knuckled up', desc: 'contact moves do 50% more damage' },
   kindled:  { name: 'Kindled',   desc: 'attacks that don\'t make contact are fire and do 50% more damage' },
@@ -327,10 +327,13 @@ const MOVES = {
   r_wind_up:   { name: 'Wind-up punch', desc: 'A huge punch.', target: 'foe', power: 15, type: 'blunt', contact: true, sun: 50, cd: 3 },
   // World 2 zombies (the owner's sheet).
   np_bite:     { name: 'Bite', desc: 'Chomp.', target: 'foe', power: 6, type: 'sharp', contact: true },
-  bone_toss:   { name: 'Bone toss', desc: 'Throws a bone.', target: 'foe', power: 7, type: 'blunt' },
+  // Bone toss and Disco baller can debuff (owner, 2026-12-20).
+  bone_toss:   { name: 'Bone toss', desc: 'Throws a bone. 25% chance the target is Brittle for 2 turns.', target: 'foe', power: 7, type: 'blunt',
+                 after: (u, t) => { if (!t.down && chance(BONE_BRITTLE_CHANCE)) addStatus(t, 'brittle', ZOMBIE_DEBUFF_TURNS); } },
   cheer:       { name: 'Cheer', desc: 'An ally gets Power for 2 turns.', target: 'otherAlly', sun: 25, cd: 2,
                  use: (u, t) => addStatus(t, 'power', 2) },
-  disco_baller:{ name: 'Disco baller', desc: 'Dazzles every enemy.', target: 'allFoes', power: 6, type: 'luminous', sun: 50, cd: 2 },
+  disco_baller:{ name: 'Disco baller', desc: 'Dazzles every enemy. Each one it hits has a 15% chance of getting each bad status (Weak, Brittle, Spiked, Slowed, Poison, Burn, Stunned, Provoked) for 2 turns.', target: 'allFoes', power: 6, type: 'luminous', sun: 50, cd: 2,
+                 after: u => livingFoes(u).filter(t => !t.grave).forEach(t => discoDazzle(u, t)) },
   dazzle_dash: { name: 'Dazzle dash', desc: 'Dashes through an enemy and 2 more.', target: 'foe', power: 7, type: 'blunt', contact: true, chain: 2, sun: 50 },
 };
 
