@@ -22,8 +22,9 @@
   Screens (only one is visible at a time; the others are `hidden`):
     #scr-title    title screen
     #scr-files    the 15 save files, and starting a new game (Normal or Random)
-    #scr-map      the map you walk around (the Lawn or the Night Yard)
+    #scr-map      the map you walk around (the Lawn, the Night Yard or the Pool)
     #scr-team     choose your team and their moves
+    #scr-quests   the epic quests (opened from the map once the Night Yard is beaten)
     #scr-battle   a fight
   Overlays: #overlay (the battle result) and #howto.
   =====================================================================
@@ -85,6 +86,7 @@
       <span class="area">THE LAWN</span>
       <span class="spacer"></span>
       <button id="btnTeam">Team (T)</button>
+      <button id="btnQuests" hidden>Epic quests (E)</button>
       <button class="btnHelp">How to play</button>
       <button class="btnMute">Sound: on</button>
       <button id="btnTitle">Title</button>
@@ -112,6 +114,17 @@
       <div id="t-list" class="tlist"></div>
       <div id="t-detail" class="tdetail"></div>
     </div>
+  </section>
+
+  <!-- ===== Epic quests ===== -->
+  <section id="scr-quests" class="screen" hidden>
+    <header class="topbar">
+      <span class="area">EPIC QUESTS</span>
+      <span class="spacer"></span>
+      <button id="btnQuestsBack">Back to the map (Esc)</button>
+    </header>
+    <p class="dim">Each epic quest is a tough fight for one plant in your garden. Win it and that plant can grow to level 15.</p>
+    <div id="q-list" class="quests"></div>
   </section>
 
   <!-- ===== Battle ===== -->
@@ -144,7 +157,7 @@
     <p><b>Damage</b> = the move's power x the plant's attack / 5. Armor and shields soak damage first, unless a move pierces. Damage types matter: Wal-nut takes less from blunt hits (but not from zombie bites, which are sharp), Squash's blunt hits get past half of an enemy's armor.</p>
     <p><b>Leveling:</b> winning a battle gives XP to every plant you own, even the ones on the bench, and the plants that fought get 25% bonus XP on top (losing gives none). Plants learn new moves at levels 3, 6, 8 and 10 (stats never change). On the Lawn plants can reach level 6; reaching the Night Yard raises the limit to 10. In the Pool, some plants can go on to 15 (the "ready to fight?" box says which fight unlocks whom); they learn a move at 13 and get a second ability at 15. Each plant brings 4 moves (Puff shroom 3); pick them on the Team screen (T). Plants heal fully after every battle.</p>
     <p><b>The Night Yard:</b> beat the Lawn's boss and walk through its gate. After the first fight the path splits in two: take either way first, but the boss only comes out once every fight in the yard is won. Some fights there are at <b>night</b> (only 5 sun a round), some have <b>graves</b> (break them before the last wave, or each one turns into a zombie), and one has <b>hail</b> (a little damage to everyone each round). Right-click Big puff (or press and hold it on a phone) to switch between its two versions.</p>
-    <p><b>The Pool:</b> beat the Night Yard's boss and walk through its gate. After the first fight, the <b>dry path</b> (north) has Zombonis: their <b>icy floor</b> slows your plants and lets Zombie Bobsled Teams crash in. The <b>pool path</b> (south) has <b>water</b>: zombies stand in it, and your plants step in when they make contact. Electric hits splash through the water, fire heats it and cold chills it. Purple letters are <b>epic quests</b> for plants you already have. And a sharpshooter is said to like quick wins...</p>
+    <p><b>The Pool:</b> beat the Night Yard's boss and walk through its gate. After the first fight, the <b>dry path</b> (north) has Zombonis: their <b>icy floor</b> slows your plants and lets Zombie Bobsled Teams crash in. The <b>pool path</b> (south) has <b>water</b>: zombies stand in it, and your plants step in when they make contact. Electric hits splash through the water, fire heats it and cold chills it. The <b>Epic quests</b> button (E) at the top of the map opens tough fights for plants you already have. And a sharpshooter is said to like quick wins...</p>
     <p><b>Save files and Random mode:</b> there are 15 save files ("Save files / New game" on the title screen). A new game can be <b>Random</b>: shuffle which plants the battles give (or even your starting plants), give every plant random moves, and shuffle the abilities between plants (zombie abilities too), swap the zombies and re-roll the gimmicks (night, graves, hail, water) of the battles that have them. "Include experimental features" also mixes in things that aren't in the game yet: they may be unfinished. Moves made for one ability work for anyone. Check the Team screen to see what your plants got.</p>
     <p><b>Tip:</b> click any card in battle to see what it does.</p>
     <div class="row"><button id="btnHowtoClose">Close (Esc)</button></div>

@@ -33,6 +33,7 @@ document.querySelectorAll('.btnMute').forEach(b => {
 
 // ---- Map ----
 $('btnTeam').onclick = () => { sfx.click(); goTeam(); };
+$('btnQuests').onclick = () => { sfx.click(); goQuests(); };
 $('btnTitle').onclick = () => goTitle();
 document.querySelectorAll('[data-dir]').forEach(b => {
   b.onclick = () => {
@@ -79,6 +80,15 @@ $('t-detail').oncontextmenu = e => {
   teamMsg = `Big puff: now the ${MOVES[v].sun ? `${MOVES[v].sun}-sun` : 'free'} version.`;
   sfx.click();
   renderTeam();
+};
+
+// ---- Epic quests ----
+$('btnQuestsBack').onclick = () => { sfx.click(); goMap(); };
+$('q-list').onclick = e => {
+  const b = e.target.closest('[data-quest]');
+  if (!b) return;
+  sfx.click();
+  startBattle(b.dataset.quest);
 };
 
 // ---- Battle ----
@@ -159,6 +169,9 @@ document.addEventListener('keydown', e => {
     else if (key === 'Enter' && mapMsg) { if (mapMsg.battle) fight(); else { mapMsg = null; renderMap(); } }
     else if (key === 'Escape' && mapMsg) { mapMsg = null; renderMap(); }
     else if (key === 't') goTeam();
+    else if (key === 'e') goQuests();
+  } else if (currentScreen === 'quests') {
+    if (key === 'Escape' || key === 'e') goMap();
   } else if (currentScreen === 'files') {
     if (key === 'Escape') goTitle();
   } else if (currentScreen === 'team') {

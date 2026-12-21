@@ -1277,8 +1277,8 @@ function winBattle() {
   if (!wasOpen && secretPoolOpen()) lines.push('Somewhere by the pool, a cowboy hat tips your way... (a new path has opened)');
   // The plant this battle gives (shuffled in Random mode).
   const reward = rewardFor(B.key);
-  if (first && reward && unlockPlant(reward)) {
-    lines.push(`${PLANTS[reward].name} joined your garden!`);
+  if (first && reward && unlockPlant(reward, B.key)) {
+    lines.push(`${PLANTS[reward].name} joined your garden at level ${progress.owned[reward].lvl}!`);
     sfx.unlock();
   } else sfx.win();
   saveProgress();

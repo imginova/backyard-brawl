@@ -68,6 +68,10 @@ const REFIGHT_XP = 0.5;
 // it's 0 since 2026-11-24, so plants found late still reach the level cap
 // by the end of the world, like everyone else.
 const JOIN_BELOW_BEST = 0;
+// Plants won in the Night Yard or the Pool join at this level instead
+// (owner, 2026-12-21: first "level 1", then "actually have them start at
+// level 5"). Lawn plants still join at your best plant's level.
+const LATE_JOIN_LEVEL = 5;
 
 // ---- Damage -----------------------------------------------------------
 // damage = power x attack / DAMAGE_DIV, then the bonuses below.
