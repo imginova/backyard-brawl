@@ -123,6 +123,10 @@ pre { margin: 0; font-family: var(--mono); }
 .side { display: flex; flex-direction: column; gap: 6px; }
 .unit { display: flex; gap: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); cursor: pointer; }
 .unit.foe { flex-direction: row-reverse; }
+/* Torchwood in front of the plant it boosts (render.js, alliesHtml) */
+.torchrow { display: flex; align-items: center; gap: 4px; padding: 3px; border: 1px dashed var(--c-torch); border-radius: 6px; }
+.torchrow > .unit { flex: 1; min-width: 0; }
+.torchfire { color: var(--c-torch); font-weight: 600; font-size: 13px; }
 .unit.acting { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick) inset; }
 .unit.down { opacity: 0.4; }
 .unit.can-target { border-color: var(--good); box-shadow: 0 0 8px var(--good); }
@@ -183,6 +187,7 @@ pre { margin: 0; font-family: var(--mono); }
 .tname { flex: 1; text-align: left; font-weight: 600; }
 .trow.sel .tname { border-color: var(--pick); }
 .ttoggle { width: 84px; }
+.tboost { color: var(--c-torch); font-weight: 400; font-size: 12px; }   /* "fire from Torchwood" */
 .thead { color: var(--dim); font-size: 12px; margin-top: 6px; text-transform: uppercase; letter-spacing: 1px; }
 .tpos { width: 14px; color: var(--dim); text-align: right; }
 .tarrow { padding: 6px 8px; }

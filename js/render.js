@@ -75,6 +75,23 @@ function unitCard(u, targets) {
   </div>`;
 }
 
+// The plants' column. A living Torchwood stands IN FRONT of the plant it
+// boosts (the one right after it in the lineup), on the same row and on
+// the zombies' side, like in the real game, with a flame between them to
+// show the shots going through it (owner, 2026-12-20).
+function alliesHtml(targets) {
+  const html = [];
+  for (let i = 0; i < B.allies.length; i++) {
+    const a = B.allies[i], next = B.allies[i + 1];
+    if (next && torchBehind(next)) {
+      html.push(`<div class="torchrow" title="${esc(next.name)}'s attacks that don't make contact go through ${esc(a.name)}: fire, 1.5x damage">
+        ${unitCard(next, targets)}<span class="torchfire">&gt;&gt;</span>${unitCard(a, targets)}</div>`);
+      i++;   // the boosted plant is already drawn
+    } else html.push(unitCard(a, targets));
+  }
+  return html.join('');
+}
+
 function render() {
   if (!B) return;
   const u = B.actor;
@@ -85,7 +102,7 @@ function render() {
   $('b-sun').textContent = `SUN ${B.sun}`;
   // Puff shroom's Guard wall stands in front of the team.
   const wall = B.wall > 0 ? `<div class="wall">Puff wall: ${B.wall} HP (takes hits for any plant)</div>` : '';
-  $('b-allies').innerHTML = wall + B.allies.map(a => unitCard(a, targets)).join('');
+  $('b-allies').innerHTML = wall + alliesHtml(targets);
   $('b-foes').innerHTML = B.foes.map(z => unitCard(z, targets)).join('');
   $('b-actions').innerHTML = actionsHtml(u);
   const log = $('b-log');

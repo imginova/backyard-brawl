@@ -316,8 +316,12 @@ function renderTeam() {
          <button class="tarrow" data-up="${id}" ${i === 0 ? 'disabled' : ''} title="Move up">^</button>
          <button class="tarrow" data-down="${id}" ${i === team.length - 1 ? 'disabled' : ''} title="Move down">v</button>`
       : '';
+    // Flame on: the plant right after a Flame on plant (Torchwood) in the
+    // lineup is the one it boosts.
+    const torch = inTeam && i > 0 && plantDef(team[i - 1]).passive.flameOn ? team[i - 1] : null;
+    const boost = torch ? ` <span class="tboost" title="Its attacks that don't make contact go through ${esc(PLANTS[torch].name)}: fire, 1.5x damage">&gt;&gt; fire from ${esc(PLANTS[torch].name)}</span>` : '';
     return `<div class="trow ${id === teamSel ? 'sel' : ''}">${order}
-      <button class="tname ${PLANTS[id].color}" data-plant="${id}">${esc(PLANTS[id].name)} <span class="lvl">Lv${own.lvl}</span></button>
+      <button class="tname ${PLANTS[id].color}" data-plant="${id}">${esc(PLANTS[id].name)} <span class="lvl">Lv${own.lvl}</span>${boost}</button>
       <button class="ttoggle ${inTeam ? 'on' : ''}" data-team="${id}">${inTeam ? 'In team' : 'Bench'}</button>
     </div>`;
   };
