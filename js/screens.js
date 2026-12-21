@@ -104,7 +104,8 @@ function playFile(n) {
 // `battle` is the key of a battle waiting for "Fight!".
 let mapMsg = null;
 
-const BATTLE_CLASS = { B: 't-boss', R: 't-rogue', S: 't-secret' };
+// The Pool's epic quests are Q, U, V and W.
+const BATTLE_CLASS = { B: 't-boss', R: 't-rogue', S: 't-secret', Q: 't-epic', U: 't-epic', V: 't-epic', W: 't-epic' };
 
 // The world you're in (WORLDS in world.js). An unknown one (a save from a
 // newer version) falls back to the Lawn.
@@ -115,19 +116,25 @@ function tileAt(x, y) {
 }
 
 // The battle a tile starts, if any ('1' on the Night Yard is 'n1').
-const battleKey = ch => (/[0-9BRS]/.test(ch) ? curWorld().prefix + ch : null);
+const battleKey = ch => (/[0-9BRSQUVW]/.test(ch) ? curWorld().prefix + ch : null);
+// The Pool's secret (Dual Pistol Acorn's stage S and its path y) stays
+// hidden until 3 quick wins (secretPoolOpen in world.js).
+const hiddenTile = ch => progress.world === 'pool' && (ch === 'y' || ch === 'S') && !secretPoolOpen();
 function isBattleTile(ch) {
-  return !!BATTLES[battleKey(ch)];
+  return !hiddenTile(ch) && !!BATTLES[battleKey(ch)];
 }
 
 function canWalk(x, y) {
   const ch = tileAt(x, y);
   if (ch === 'x') return !!progress.cryptOpen;   // the crypt gate, once opened
+  if (ch === 'y') return !hiddenTile(ch);         // the Pool's hidden path
   return WALKABLE.includes(ch) || (isBattleTile(ch) && progress.beaten[battleKey(ch)]);
 }
 
 // How one tile is drawn: [character, CSS class].
 function tileLook(ch) {
+  if (hiddenTile(ch)) return ['"', 't-grass'];
+  if (ch === 'y') return [':', 't-path'];
   if (isBattleTile(ch)) {
     // A beaten battle stays on the map, dimmed: step on it to fight again.
     if (progress.beaten[battleKey(ch)]) return [ch, 't-beaten'];
@@ -217,11 +224,19 @@ function moveMap(dx, dy) {
       travel('night');
       mapMsg = { text: `You step through the gate into <b>the Night Yard</b>. Plants can now reach <b>level ${levelCap()}</b>. New zombies shuffle between the graves...` };
     } else mapMsg = { text: 'The gate is locked. Something big is guarding the Lawn...' };
+  } else if (ch === 'G' && progress.world === 'night') {
+    // The Night Yard's gate leads to the Pool once Disco Zombie is beaten.
+    if (progress.beaten.nB) {
+      travel('pool');
+      mapMsg = { text: `You step through the gate into <b>the Pool</b>. Plants whose stage you beat here can reach <b>level ${levelCap()}</b> (the others stay at ${PLAIN_CAP} for now). Something splashes in the deep end...` };
+    } else mapMsg = { text: 'The gate is locked. Music thumps somewhere behind it...' };
   } else if (ch === 'G') {
-    mapMsg = { text: progress.beaten.nB ? esc(GATE_TEXT) : 'The gate is locked. Music thumps somewhere behind it...' };
+    mapMsg = { text: progress.beaten.pB ? esc(GATE_TEXT) : 'The gate is locked. A fin circles in the water nearby...' };
   } else if (ch === 'L') {
-    travel('lawn');
-    mapMsg = { text: 'You head back to <b>the Lawn</b>.' };
+    // The road back to the previous world.
+    const back = curWorld().back || 'lawn';
+    travel(back);
+    mapMsg = { text: `You head back to <b>${WORLDS[back].name === 'THE LAWN' ? 'the Lawn' : 'the Night Yard'}</b>.` };
   } else if (PUZZLE_GRAVES[ch]) {
     visitGrave(ch);
   } else if (ch === 'x') {
@@ -259,6 +274,7 @@ function areaText(def) {
   if (def.graves) parts.push('Graves');
   if (def.hail) parts.push('Hail');
   if (def.water) parts.push('Water');
+  if (def.swarm) parts.push('Every zombie has Swarm');
   return parts.join(' · ');
 }
 
@@ -271,19 +287,32 @@ function openPrebattle(key) {
   const left = (def.needs || []).filter(k => !progress.beaten[k]);
   if (left.length) {
     const done = def.needs.length - left.length;
-    mapMsg = { text: `<b>${esc(def.name)}</b> won't come out yet: win every fight in the yard first (${done}/${def.needs.length} done).` };
+    mapMsg = { text: `<b>${esc(def.name)}</b> won't come out yet: win every fight here first (${done}/${def.needs.length} done).` };
+    sfx.click();
+    return;
+  }
+  // An epic quest (owner, 2026-12-21) needs the Night Yard beaten and its
+  // plant in your garden.
+  if (def.forPlant && (!progress.beaten.nB || !progress.owned[def.forPlant])) {
+    mapMsg = { text: `<b>${esc(def.name)}</b> <span class="t-epic">EPIC QUEST</span><br>A quest for <b>${esc(PLANTS[def.forPlant].name)}</b>. Come back once it's in your garden.` };
     sfx.click();
     return;
   }
   const waves = def.waves.map((w, i) => `${i + 1}) ${esc(zombieList(w))}`).join('<br>');
   const gift = rewardFor(key);   // shuffled in Random mode
   const reward = gift && !progress.owned[gift] ? `<br>Reward: <b>${esc(PLANTS[gift].name)}</b> joins your garden.` : '';
-  const tag = def.boss ? ' <span class="t-boss">BOSS</span>' : def.rogue ? ' <span class="t-rogue">ROGUE (optional, tougher than the boss)</span>' : def.secret ? ' <span class="t-secret">SECRET</span>' : '';
+  // The plants this battle lets grow to level 15 (the Pool's stages).
+  const caps = (def.cap15 || []).filter(id => progress.owned[id] && !progress.beaten[key]);
+  const capLine = caps.length ? `<br>Win it and <b>${caps.map(id => esc(PLANTS[id].name)).join(', ')}</b> can grow to level 15.` : '';
+  const tag = def.boss ? ' <span class="t-boss">BOSS</span>' : def.rogue ? ' <span class="t-rogue">ROGUE (optional, tougher than the boss)</span>'
+    : def.secret ? ' <span class="t-secret">SECRET</span>' : def.epic ? ` <span class="t-epic">EPIC QUEST for ${esc(PLANTS[def.forPlant].name)}</span>` : '';
   const area = areaText(def);
   // Refights (owner, 2026-12-19): any beaten battle can be fought again for
   // REFIGHT_XP (half) of its XP.
   const again = progress.beaten[key] ? `<br><span class="dim">Already won. Fight again for ${Math.round(REFIGHT_XP * 100)}% XP?</span>` : '';
-  mapMsg = { battle: key, text: `<b>${esc(def.name)}</b>${tag}${again}${area ? `<br><span class="dim">${area}</span>` : ''}<br>${waves}${reward}` };
+  // Dual Pistol Acorn's quick-draw: winning in fewer rounds than `par`.
+  const par = def.par && !secretPoolOpen() ? `<br><span class="dim">Quick draw: win in under ${def.par} rounds${progress.fastWins && progress.fastWins[key] ? ' (done!)' : ''}.</span>` : '';
+  mapMsg = { battle: key, text: `<b>${esc(def.name)}</b>${tag}${again}${area ? `<br><span class="dim">${area}</span>` : ''}<br>${waves}${reward}${capLine}${par}` };
   sfx.click();
 }
 
@@ -345,7 +374,7 @@ function plantDetail(id) {
   const p = plantDef(id);   // its random kit in Random mode
   const own = progress.owned[id];
   const eq = equippedBase(id);
-  const xpLine = own.lvl >= levelCap() ? `Level cap (${levelCap()})` : `XP ${own.xp}/${xpToNext(own.lvl)}`;
+  const xpLine = own.lvl >= capFor(id) ? `Level cap (${capFor(id)})` : `XP ${own.xp}/${xpToNext(own.lvl)} (cap ${capFor(id)})`;
   const blaze = p.blaze ? `<div class="dim">Solar Blaze form: HP ${p.blaze.hp} · Attack ${p.blaze.atk} · Speed ${p.blaze.spd} · ${esc(p.blaze.passive.name)}: ${esc(p.blaze.passive.desc)}</div>` : '';
   const moves = p.learn.map(([at, m]) => {
     const mv = MOVES[moveVersion(id, m)];   // Big puff: the version it uses
@@ -365,7 +394,7 @@ function plantDetail(id) {
         <div class="dim">${xpLine}</div>
         <div><b>${esc(p.passive.name)}:</b> ${esc(p.passive.desc)}</div>${blaze}</div>
     </div>
-    <div class="dim">${p.fixedMoves ? `${esc(p.name)} always brings every move it knows.`
+    <div class="dim">${bringsAll(id) ? `${esc(p.name)} always brings every move it knows.`
       : `Moves equipped: ${eq.length}/${maxMovesOf(id)}. Click a move to turn it on or off.`}${p.learn.some(([, m]) => MOVES[m].alt) ? ' Right-click Big puff to switch versions.' : ''}</div>
     <div class="tmoves">${moves}</div>`;
 }

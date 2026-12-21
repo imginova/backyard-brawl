@@ -66,17 +66,34 @@ function makeZombie(id) {
 // ---- Small lookups ------------------------------------------------------
 // A unit's ability. It changes in a blazing form (Flame shift).
 // Disabled (Crippling shot): no ability at all while it lasts.
-// A plant at level 15 with a second ability (`passive15`, world 3) has both
-// at once: they're merged into one (kept on the unit, so it's done once).
+// Extra abilities on top of its own are merged into one: a plant's second
+// ability at level 15 (`passive15`, world 3), and the Swarm everyone gets
+// in the SWARM SWARM quest (`questSwarm`). The mix is kept on the unit
+// (`mix`), so it's only worked out again when the base ability changes.
 function passiveOf(u) {
   if (u.st && u.st.disabled) return {};
   const base = (u.blaze ? u.blazeForm.passive : u.def.passive) || {};
-  if (!u.p15) return base;
-  if (u.p15for !== base) {
-    u.p15for = base;
-    u.p15both = Object.assign({}, base, u.p15, { name: `${base.name} + ${u.p15.name}`, desc: `${base.desc} ${u.p15.name}: ${u.p15.desc}` });
+  if (!u.p15 && !u.questSwarm) return base;
+  if (u.mixFor !== base) {
+    u.mixFor = base;
+    u.mix = [u.p15, u.questSwarm && PLANTS.puffshroom.passive].filter(Boolean)
+      .reduce((p, x) => Object.assign({}, p, x, { name: `${p.name} + ${x.name}`, desc: `${p.desc} ${x.name}: ${x.desc}` }), base);
   }
-  return u.p15both;
+  return u.mix;
+}
+
+// SWARM SWARM (an epic quest): a unit gets Swarm on top of its own ability
+// (owner: the zombies; then "give everyone swarm": your plants too). Its
+// stats split into puffs like Swarm in Random mode: each puff has 1/5 of
+// the HP and attack / 3, it starts with 3 and stops at SWARM_FOE_MAX.
+// Anyone who already has Swarm (Puff shroom) keeps its own.
+function questSwarm(u) {
+  if (u.grave || has(u, 'swarm')) return;
+  u.questSwarm = true;
+  u.mixFor = null;
+  u.puffHp = Math.max(1, Math.round(u.maxHp / 5));
+  u.hp = u.maxHp = u.puffHp * PUFF_START;
+  u.atk = Math.max(1, Math.round(u.atk / 3));
 }
 const has = (u, flag) => !!passiveOf(u)[flag];
 const isBig = t => t.boss || t.rogue;   // bosses and rogue plants
@@ -142,6 +159,8 @@ function startBattle(key) {
   if (def.hail) say('Hail is falling: everyone but ice takes a little damage every round.');
   if (def.graves) say('Graves stand among the zombies. Break them before the last wave, or they turn into zombies!');
   if (def.water) say('Water! Zombies wade in it; plants step in when they make contact. Electric splashes through it, fire heats it, cold chills it.');
+  // SWARM SWARM: your plants get Swarm as well (owner: "give everyone swarm").
+  if (def.swarm) { B.allies.forEach(questSwarm); say('SWARM SWARM! Every plant and zombie here splits into puffs.'); }
   // Wal-nut at level 15 (Big shell): the battle starts with a wall, like Guard's.
   const shells = B.allies.filter(a => has(a, 'bigShell'));
   if (shells.length) { B.wall += BIG_SHELL_WALL * shells.length; say(`${shells[0].name}'s big shell puts up a ${B.wall} HP wall.`); }
@@ -174,6 +193,8 @@ function spawnWave(i) {
   }
   // Zomboni: lays an icy floor when it shows up.
   if (wave.some(z => z.def.icy)) makeIce();
+  // SWARM SWARM (an epic quest): every zombie gets Swarm too (questSwarm).
+  if (B.def.swarm) wave.forEach(questSwarm);
   // Football Zombie's Charge: it goes first in its first round. A plant
   // with Charge (Random mode) gets it again at the start of every wave.
   [...B.foes, ...B.allies].forEach(z => { if (!z.down && has(z, 'charge')) { z.chargeReady = true; z.firstRounds = 1; } });
@@ -344,8 +365,9 @@ function endTurn(u) {
       u.diveTurns = (u.diveTurns || 0) + 1;
       if (u.diveTurns % 2 === 1) { u.diving = true; say(`${u.name} dives under the water!`); }
     }
-    // Swarm (Puff shroom) gains a puff after each of its turns.
-    if (has(u, 'swarm') && !u.down) {
+    // Swarm (Puff shroom) gains a puff after each of its turns. Anyone given
+    // Swarm by the SWARM SWARM quest stops at SWARM_FOE_MAX puffs.
+    if (has(u, 'swarm') && !u.down && !(u.questSwarm && puffCount(u) >= SWARM_FOE_MAX)) {
       u.hp += u.puffHp; u.maxHp += u.puffHp;
       say(`A new puff joins ${u.name} (${puffCount(u)} puffs).`);
     }
@@ -522,9 +544,13 @@ function setWater(temp) {
 }
 
 // ---- Icy floor (world 3) ------------------------------------------------------
-// makeIce(): the Zomboni lays (or renews) an icy floor for ICE_ROUNDS rounds.
+// makeIce(): the Zomboni lays an icy floor for ICE_ROUNDS rounds. Only
+// when there's none: it doesn't add rounds to ice that's already down
+// (owner, 2026-12-21; renewing it let Bobsled Teams come forever, and
+// dry-path bot teams won only about 25%).
 function makeIce() {
-  say(B.ice ? `The icy floor is renewed (${ICE_ROUNDS} rounds).` : `An icy floor spreads across the lawn (${ICE_ROUNDS} rounds)!`);
+  if (B.ice) return;
+  say(`An icy floor spreads across the lawn (${ICE_ROUNDS} rounds)!`);
   B.ice = ICE_ROUNDS;
 }
 
@@ -1235,12 +1261,20 @@ function winBattle() {
   const first = !progress.beaten[B.key];
   progress.beaten[B.key] = true;
   // A win in fewer rounds than the battle's `par` counts toward Dual
-  // Pistol Acorn's secret (world 3; no battle has a par yet).
+  // Pistol Acorn's secret (the Pool).
+  const wasOpen = secretPoolOpen();
   if (B.def.par && B.round < B.def.par) progress.fastWins = Object.assign({}, progress.fastWins, { [B.key]: true });
-  // A refight (a battle won before) gives REFIGHT_XP (half) of the XP.
-  const xp = first ? B.xp : Math.round(B.xp * REFIGHT_XP);
+  const lines = [];
+  // The Pool's stages: the first win lets these plants grow to level 15.
+  // (Said before the XP, which can now take them past 10.)
+  if (first) (B.def.cap15 || []).filter(id => progress.owned[id]).forEach(id => lines.push(`${PLANTS[id].name} can now grow to level 15!`));
+  // A refight (a battle won before) gives REFIGHT_XP (half) of the XP. The
+  // Pool's battles give more (`xpMult`).
+  const earned = B.xp * (B.def.xpMult || 1);
+  const xp = Math.round(first ? earned : earned * REFIGHT_XP);
   const bonus = Math.round(xp * TEAM_BONUS_XP);
-  const lines = [`+${xp} XP for every plant${first ? '' : ' (refight: half XP)'}.`, `+${bonus} bonus XP for the plants that fought.`, ...shareXp(xp, bonus)];
+  lines.push(`+${xp} XP for every plant${first ? '' : ' (refight: half XP)'}.`, `+${bonus} bonus XP for the plants that fought.`, ...shareXp(xp, bonus));
+  if (!wasOpen && secretPoolOpen()) lines.push('Somewhere by the pool, a cowboy hat tips your way... (a new path has opened)');
   // The plant this battle gives (shuffled in Random mode).
   const reward = rewardFor(B.key);
   if (first && reward && unlockPlant(reward)) {

@@ -28,17 +28,31 @@ const MAX_MOVES = 4;     // moves a plant can have equipped at once
 // Yard) to 10, world 3 to 15 and world 4 to 20, the highest level in the
 // game (owner, 2026-12-17). Reaching a world (beating the boss before it)
 // raises the cap for good; levelCap() in save.js works it out.
-// Going past 10 (up to 15, then up to 20) will also need an unlock for EACH
-// plant, earned by beating certain stages (owner, 2026-12-18; not built yet).
-// Each world's battles give about enough XP to get there. See "Future
-// worlds" in CLAUDE.md for the numbers.
-const WORLD_CAPS = { lawn: 6, night: 10 };
+// Going past 10 (up to 15, then up to 20) also needs an unlock for EACH
+// plant, earned by beating its stage (owner, 2026-12-18; the stages are
+// `cap15` on the Pool's battles). A plant without one stays at PLAIN_CAP
+// (owner, 2026-12-21: "stay at 10 for now"); capFor() in save.js works it
+// out. Each world's battles give about enough XP to get there. See
+// "Future worlds" in CLAUDE.md for the numbers.
+const WORLD_CAPS = { lawn: 6, night: 10, pool: 15 };
+const PLAIN_CAP = 10;
 // Levels DON'T raise stats: every plant always has the stats from its
 // sheet in data.js. Levels unlock moves (at levels 3, 6, 8 and 10), so the
 // level 8 and 10 moves come in world 2.
 
-// XP needed to go from `lvl` to `lvl + 1`.
-const xpToNext = lvl => 20 + 15 * lvl;
+// XP needed to go from `lvl` to `lvl + 1`. From level 10 on it's a flat
+// XP_PAST_10 (owner, 2026-12-21: 120 each, so 10 -> 15 takes 600 XP; the
+// old formula needed 1,000).
+const XP_PAST_10 = 120;
+const xpToNext = lvl => (lvl >= 10 ? XP_PAST_10 : 20 + 15 * lvl);
+// The Pool's battles give 1.5x their zombies' XP (owner, 2026-12-21), so
+// its story gives enough for the plants whose cap went to 15.
+const POOL_XP_MULT = 1.5;
+// SWARM SWARM (an epic quest): everyone there gets Swarm (the zombies, and
+// since the owner's "give everyone swarm" your plants too) and stops
+// growing at 6 puffs (owner, 2026-12-21; with no limit, bot teams never
+// won). Puff shroom's own Swarm still has no limit.
+const SWARM_FOE_MAX = 6;
 // Only WINNING gives XP, and every plant you own gets all of it, even the
 // ones on the bench (owner, 2026-11-24). Before that, losing gave half the
 // XP "for trying" and the bench got 40%.
@@ -149,7 +163,8 @@ const ICE_CUBE_MELT = 1 / 8;
 const ICE_CUBE_FIRE = 1.5;
 
 // Icy floor (world 3, owner 2026-12-21): the Zomboni makes it when it shows
-// up and with Icy bash. It lasts ICE_ROUNDS rounds; at the start of each
+// up and with Icy bash (only when there's no ice yet: Icy bash doesn't add
+// rounds, owner 2026-12-21). It lasts ICE_ROUNDS rounds; at the start of each
 // of them a Zombie Bobsled Team has a SLED_CHANCE chance to come, but only
 // one team at a time (not while the last team's riders are still up).
 const ICE_ROUNDS = 3;

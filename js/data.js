@@ -43,17 +43,17 @@ const STATUS = {
   fast:     { name: 'Fast',      desc: '50% more speed' },
   knuckles: { name: 'Knuckled up', desc: 'contact moves do 50% more damage' },
   kindled:  { name: 'Kindled',   desc: 'attacks that don\'t make contact are fire and do 50% more damage' },
-  // World 3 (Dual Pistol Acorn; `unreleased`: not in the game yet).
-  disabled: { name: 'Disabled',  desc: 'its ability does nothing', bad: true, unreleased: true },
-  bounty:   { name: 'Bounty',    desc: 'taking it down pays 100 sun', bad: true, unreleased: true },
-  laststand:{ name: 'Come and get me', desc: 'has an extra life until this runs out', unreleased: true },
-  // World 3 (Ice pea's and Fire pea's inspirations; not in the game yet).
+  // World 3 (Dual Pistol Acorn).
+  disabled: { name: 'Disabled',  desc: 'its ability does nothing', bad: true },
+  bounty:   { name: 'Bounty',    desc: 'taking it down pays 100 sun', bad: true },
+  laststand:{ name: 'Come and get me', desc: 'has an extra life until this runs out' },
+  // World 3 (Ice pea's and Fire pea's inspirations, and Endurian's Spike armor).
   // Used up by the plant's next hit on an enemy (battle.js, hit()).
-  frosty:   { name: 'Frosty',    desc: 'its next hit chills (Slowed for 2 turns)', unreleased: true },
-  fiery:    { name: 'Fiery',     desc: 'its next hit burns (2 turns)', unreleased: true },
-  spiky:    { name: 'Spike armor', desc: 'Sharp sends back half of each contact hit instead of 1/8', unreleased: true },
+  frosty:   { name: 'Frosty',    desc: 'its next hit chills (Slowed for 2 turns)' },
+  fiery:    { name: 'Fiery',     desc: 'its next hit burns (2 turns)' },
+  spiky:    { name: 'Spike armor', desc: 'Sharp sends back half of each contact hit instead of 1/8' },
 };
-// Statuses marked `unreleased` (world 3, not in the game yet) are left out,
+// Statuses marked `unreleased` (coded but not in the game yet) are left out,
 // so moves like Disco baller and Plague never hand them out.
 const DEBUFFS = Object.keys(STATUS).filter(k => STATUS[k].bad && !STATUS[k].unreleased);
 // Every debuff, unreleased ones too: a Random file with experimental
@@ -449,12 +449,12 @@ const MOVES = {
                  after: (u, t) => { if (!t.down && chance(BONE_BRITTLE_CHANCE)) addStatus(t, 'brittle', ZOMBIE_DEBUFF_TURNS); } },
   cheer:       { name: 'Cheer', desc: 'An ally gets Power for 2 turns.', target: 'otherAlly', sun: 25, cd: 2,
                  use: (u, t) => addStatus(t, 'power', 2) },
-  disco_baller:{ name: 'Disco baller', desc: 'Dazzles every enemy. Each one it hits has a 15% chance of getting each bad status (Weak, Brittle, Spiked, Slowed, Poison, Burn, Stunned, Provoked) for 2 turns.', target: 'allFoes', power: 6, type: 'luminous', sun: 50, cd: 2,
+  disco_baller:{ name: 'Disco baller', desc: 'Dazzles every enemy. Each one it hits has a 15% chance of getting each bad status (Weak, Brittle, Spiked, Slowed, Poison, Burn, Stunned, Provoked, Disabled, Bounty) for 2 turns.', target: 'allFoes', power: 6, type: 'luminous', sun: 50, cd: 2,
                  after: u => livingFoes(u).filter(t => !t.grave).forEach(t => discoDazzle(u, t)) },
   dazzle_dash: { name: 'Dazzle dash', desc: 'Dashes through an enemy and 2 more.', target: 'foe', power: 7, type: 'blunt', contact: true, chain: 2, sun: 50 },
   // Zomboni (world 3, not in the game yet). Icy bash's sun is only for Random mode.
   ram:         { name: 'Ram', desc: 'Rams an enemy.', target: 'foe', power: 6, type: 'blunt', contact: true },
-  icy_bash:    { name: 'Icy bash', desc: `A bash that lays down an icy floor for ${ICE_ROUNDS} rounds (a Zombie Bobsled Team may come while it lasts).`, target: 'foe', power: 8, type: 'blunt', contact: true, slam: true, sun: 50, cd: 2,
+  icy_bash:    { name: 'Icy bash', desc: `A bash that lays down an icy floor for ${ICE_ROUNDS} rounds if there isn't one (a Zombie Bobsled Team may come while it lasts).`, target: 'foe', power: 8, type: 'blunt', contact: true, slam: true, sun: 50, cd: 2,
                  after: () => makeIce() },
   // World 3 water zombies (owner's sheet; Bubble shot's numbers are Claude's).
   bubble_shot: { name: 'Bubble shot', desc: 'Shoots a stream of bubbles. 20% chance the target is Slowed for 2 turns.', target: 'foe', power: 6, type: 'blunt', sun: 25, cd: 2,
@@ -480,9 +480,9 @@ const PLANTS = {
     name: 'Peashooter', color: 'c-pea', hp: 70, atk: 12, spd: 10,
     passive: { name: 'Bold', desc: 'Can\'t be debuffed.', bold: true },
     learn: [[1, 'pea_shot'], [1, 'focus'], [1, 'spread_shot'], [3, 'quick_shot'], [6, 'pep_talk'], [8, 'triple_shot'], [10, 'gatling']],
-    // World 3 (owner's sheet; its cap goes to 15 at stage 3-1). `learn13`
-    // and `passive15` stay out of the game until world 3 opens: to release
-    // them, move learn13 into learn (passive15 already works at level 15).
+    // World 3 (owner's sheet): its cap goes to 15 at stage 3-1. `learn13` is
+    // its level 13 move (added to `learn` below PLANTS) and `passive15` its
+    // second ability from level 15.
     learn13: [[13, 'delay']],
     passive15: { name: 'Pea barrage chance', desc: '10% chance each turn that its attack also fires 4 peas at the target.', peaBarrage: true },
   },
@@ -592,11 +592,11 @@ const PLANTS = {
     learn: [[1, 'torch_swipe'], [1, 'stoke'], [1, 'fire_wall'], [3, 'flare'], [6, 'kindle'], [8, 'smoke_screen'], [10, 'inferno']],
   },
 
-  // ===== World 3 (coded but not in the game yet: `unreleased`) =====
+  // ===== World 3: the Pool (released 2026-12-21) =====
   // Dual Pistol Acorn (owner, 2026-12-21). Secret: beat 3 world 3 battles
   // in fewer turns than their `par` and its stage appears (see winBattle).
   acorn: {
-    name: 'Dual Pistol Acorn', color: 'c-acorn', hp: 70, atk: 20, spd: 12, unreleased: true,
+    name: 'Dual Pistol Acorn', color: 'c-acorn', hp: 70, atk: 20, spd: 12,
     passive: { name: 'High noon', desc: 'Locks onto a random enemy at the start of each of its turns (never the same one twice in a row, unless it\'s the only one left): its single-target shots must go to that enemy.', highNoon: true },
     learn: [[1, 'dual_shot'], [1, 'reload'], [1, 'big_shot'], [3, 'crippling_shot'], [6, 'bounty'], [8, 'bullet_rain'], [10, 'come_and_get_me']],
   },
@@ -604,40 +604,44 @@ const PLANTS = {
   // paths (Ice pea on the pool path, Fire pea on the other). Neither has a
   // level 8 move (owner). Ice pea is `ice`, so hail doesn't hurt it.
   icepea: {
-    name: 'Ice pea', color: 'c-icepea', hp: 90, atk: 6, spd: 10, ice: true, unreleased: true,
+    name: 'Ice pea', color: 'c-icepea', hp: 90, atk: 6, spd: 10, ice: true,
     passive: { name: 'Frost', desc: 'Each hit has a 10% chance to chill the enemy (Slowed for 2 turns).', frost: true },
     learn: [[1, 'ice_pea_shot'], [1, 'ice_ball'], [1, 'ice_wall'], [3, 'chilling_inspiration'], [6, 'cold_barrage'], [10, 'snowball_fury']],
   },
   firepea: {
-    name: 'Fire pea', color: 'c-firepea', hp: 80, atk: 10, spd: 12, unreleased: true,
+    name: 'Fire pea', color: 'c-firepea', hp: 80, atk: 10, spd: 12,
     passive: { name: 'Scorch', desc: 'Each hit has a 10% chance to burn the enemy (2 turns), and its attacks melt an icy floor.', scorch: true },
     learn: [[1, 'fire_pea_shot'], [1, 'fire_wall'], [1, 'flare'], [3, 'flaming_inspiration'], [6, 'fire_barrage'], [10, 'flame_thrower']],
   },
   // Tangle kelp (owner's stats; world 3's first unlock). Its ability and
   // moves were left blank on the sheet, so Claude designed them.
   tanglekelp: {
-    name: 'Tangle kelp', color: 'c-kelp', hp: 80, atk: 12, spd: 9, unreleased: true,
+    name: 'Tangle kelp', color: 'c-kelp', hp: 80, atk: 12, spd: 9,
     passive: { name: 'Grip', desc: 'Each of its contact hits has a 25% chance to Slow the enemy for 2 turns.', grip: true },
     learn: [[1, 'kelp_lash'], [1, 'ensnare'], [1, 'snare'], [3, 'seaweed_whip'], [6, 'riptide'], [8, 'constrict'], [10, 'kelp_drag']],
   },
   // Endurian (owner's stats and Sharp; world 3's second unlock; moves by Claude).
   endurian: {
-    name: 'Endurian', color: 'c-durian', hp: 130, atk: 8, spd: 4, unreleased: true,
+    name: 'Endurian', color: 'c-durian', hp: 130, atk: 8, spd: 4,
     passive: { name: 'Sharp', desc: 'Anyone who hits it with a contact move takes 1/8 of that damage back.', sharp: true },
     learn: [[1, 'thorn_jab'], [1, 'bristle'], [1, 'spiny_shell'], [3, 'pungent'], [6, 'thorn_burst'], [8, 'spike_armor'], [10, 'durian_drop']],
   },
   // Cattail (owner's stats, Poke, and first moves; beat the rogue to get it;
   // its cap goes to 15 in the "twin shark scubas" epic quest).
   cattail: {
-    name: 'Cattail', color: 'c-cattail', hp: 85, atk: 12, spd: 12, unreleased: true,
+    name: 'Cattail', color: 'c-cattail', hp: 85, atk: 12, spd: 12,
     passive: { name: 'Poke', desc: 'Against a shielded enemy, its hits do 75% to HP and only 25% to the shield. It sits on a lily pad, so it\'s never in the water.', poke: true, lilyPad: true },
     learn: [[1, 'cat_bite'], [1, 'homing_spike'], [1, 'zap_tail'], [3, 'spike_volley'], [6, 'cattail_missile'], [8, 'nine_lives'], [10, 'spike_storm']],
     learn13: [[13, 'needle_barrage']],
     passive15: { name: ':3:', desc: 'Every attack has a 3% chance to stun.', meow: true },
   },
 };
-// Every plant in the game. Plants marked `unreleased: true` (world 3, coded
-// but not in the game yet, owner 2026-12-21) are left out, so they're not
+// Level 13 moves (world 3): each plant's is kept in `learn13` (the owner's
+// sheet lists them apart) and added to the end of its `learn` list here.
+// Only plants whose level cap went to 15 can reach them (capFor in save.js).
+Object.values(PLANTS).forEach(p => { if (p.learn13) p.learn = p.learn.concat(p.learn13); });
+// Every plant in the game. Plants marked `unreleased: true` (coded but not
+// in the game yet; world 3 used it until its release) are left out, so they're not
 // counted on the Team screen or used by Random mode.
 const PLANT_ORDER = Object.keys(PLANTS).filter(id => !PLANTS[id].unreleased);
 const STARTERS = ['peashooter', 'sunflower', 'walnut'];
@@ -702,50 +706,49 @@ const ZOMBIES = {
   grave:    { name: 'Grave', color: 'c-grave', hp: 1, armor: GRAVE_HP, armorName: 'stone', atk: 0, spd: 0, moves: [], xp: 4, grave: true,
               desc: 'A grave: 100 stone (armor) and nothing else. Every hit wears the stone down, piercing ones too. Any still standing when the last wave comes turns into a zombie.' },
 
-  // ===== World 3 (coded but not in the game yet: `unreleased`) =====
+  // ===== World 3: the Pool (released 2026-12-21) =====
   // Ice Cube Zombie (owner, 2026-12-21), for battles with water. `chills`:
   // the water turns cold when it shows up. `iceCube`: fire does 1.5x to its
   // cube and cold 1/1.5, and the cube melts in hot water and refreezes in
   // cold (battle.js). Its XP is a placeholder until world 3 is tuned.
   icecube:  { name: 'Ice Cube Zombie', color: 'c-icecube', hp: 80, armor: 120, armorName: 'ice cube', atk: 12, spd: 8, moves: ['bite'], xp: 12, bare: 'basic',
-              chills: true, iceCube: true, unreleased: true,
+              chills: true, iceCube: true,
               desc: 'Frozen in a 120-armor ice cube that chills the water. Fire melts the cube fast, and hot water melts it every turn; cold water refreezes it.' },
   // Zomboni (owner, 2026-12-21): all of its health is armor, like a grave
   // (`allArmor`), and it lays an icy floor when it shows up (`icy`).
   zomboni:  { name: 'Zomboni', color: 'c-zomboni', hp: 1, armor: 200, armorName: 'metal', atk: 18, spd: 6, moves: ['ram', 'icy_bash'], xp: 20,
-              allArmor: true, icy: true, unreleased: true,
+              allArmor: true, icy: true,
               desc: `A machine with 200 armor and nothing else. It lays an icy floor, and while the ice lasts a Zombie Bobsled Team may crash in.` },
   // Bobsled Rider: a plain Zombie in a bobsled helmet (the owner's
   // "reskinned basics"). A Zombie Bobsled Team brings 3 of them (battle.js).
   rider:    { name: 'Bobsled Rider', color: 'c-rider', hp: 65, atk: 12, spd: 8, moves: ['bite'], xp: 2,
-              unreleased: true,
               desc: 'A zombie in a bobsled helmet. A Zombie Bobsled Team splits into 3 of them after it crashes.' },
   // Water zombies (owner's sheet, 2026-12-21). "Water bodied": always in
   // the water, even after an attack that doesn't make contact. Their XP is
   // a placeholder until world 3 is tuned.
   // Scuba Zombie's Dive: underwater after every other turn, where only
   // Slam moves, homing moves and the water itself can hurt it (battle.js).
-  scuba:    { name: 'Scuba Zombie', color: 'c-scuba', hp: 120, atk: 12, spd: 8, moves: ['bite', 'bubble_shot'], xp: 14, unreleased: true,
+  scuba:    { name: 'Scuba Zombie', color: 'c-scuba', hp: 120, atk: 12, spd: 8, moves: ['bite', 'bubble_shot'], xp: 14,
               passive: { name: 'Water bodied, Dive', desc: 'Always in the water. In water battles it dives after every other turn: while it\'s under, only Slam moves, homing moves and the water can hurt it.', waterBodied: true, dive: true },
               desc: 'Dives under the water every other turn. Hit it with a Slam move, or wait until it comes up.' },
   // Dolphin hop was left blank on the sheet; Claude's version: it goes first
   // in the first round of each wave, and that first attack goes through shields.
-  dolphin:  { name: 'Dolphin Rider', color: 'c-dolphin', hp: 80, atk: 12, spd: 14, moves: ['dolphin_bite', 'dolphin_boomerang'], xp: 12, unreleased: true,
+  dolphin:  { name: 'Dolphin Rider', color: 'c-dolphin', hp: 80, atk: 12, spd: 14, moves: ['dolphin_bite', 'dolphin_boomerang'], xp: 12,
               passive: { name: 'Water bodied, Dolphin hop', desc: 'Always in the water. It goes first in the first round of each wave, and that first attack hops over shields.', waterBodied: true, dolphinHop: true },
               desc: 'Fast. It hops in first each wave, straight over shields.' },
   // Shark scuba (owner's sheet): a big Scuba Zombie in a shark suit, with
-  // the same Water bodied and Dive. It's the "twin shark scubas" epic
-  // quest's zombie. XP is a placeholder.
-  sharkscuba:{ name: 'Shark Scuba', color: 'c-shark', hp: 250, atk: 18, spd: 14, moves: ['bite', 'bubble_shot', 'shark_circle', 'shark_dash'], xp: 30, unreleased: true,
+  // the same Water bodied and Dive. It's the Pool's boss (owner, 2026-12-21)
+  // and the "twin shark scubas" epic quest's zombie.
+  sharkscuba:{ name: 'Shark Scuba', color: 'c-shark', hp: 250, atk: 18, spd: 14, moves: ['bite', 'bubble_shot', 'shark_circle', 'shark_dash'], xp: 60, boss: true,
               passive: { name: 'Water bodied, Dive', desc: 'Always in the water. In water battles it dives after every other turn: while it\'s under, only Slam moves, homing moves and the water can hurt it.', waterBodied: true, dive: true },
               desc: 'A shark-suited Scuba Zombie. If it circles one of your plants, get that plant out of the water (a move that doesn\'t make contact) before its next turn.' },
-  octo:     { name: 'Zomboctopus', color: 'c-octo', hp: 100, atk: 14, spd: 7, moves: ['tangle'], xp: 12, unreleased: true, iceWeak: true,
+  octo:     { name: 'Zomboctopus', color: 'c-octo', hp: 100, atk: 14, spd: 7, moves: ['tangle'], xp: 12, iceWeak: true,
               passive: { name: 'Water bodied', desc: 'Always in the water. Weak to ice: cold attacks do 1.5x to it.', waterBodied: true },
               desc: 'Its tentacles can Slow your plants. Cold attacks hurt it more.' },
   // Rogue Cattail (owner's stats: 165 HP x3 like every rogue, so 495;
   // attack 17, speed 17). Its moves are Cattail's (Claude's pick). Beat it
   // to have Cattail join you. XP is a placeholder.
-  roguecat: { name: 'Rogue Cattail', color: 'c-rogue', hp: 165, atk: 17, spd: 17, moves: ['cat_bite', 'homing_spike', 'zap_tail', 'cattail_missile'], xp: 90, rogue: true, unreleased: true,
+  roguecat: { name: 'Rogue Cattail', color: 'c-rogue', hp: 165, atk: 17, spd: 17, moves: ['cat_bite', 'homing_spike', 'zap_tail', 'cattail_missile'], xp: 90, rogue: true,
               passive: { name: 'Poke', desc: 'Against a shielded plant, its hits do 75% to HP and only 25% to the shield. It sits on a lily pad, so it\'s never in the water.', poke: true, lilyPad: true },
               desc: 'A wild Cattail, stronger than the boss. Shields barely slow its spikes down. Beat it to have it join you.' },
 };

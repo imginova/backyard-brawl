@@ -126,6 +126,7 @@ pre { margin: 0; font-family: var(--mono); }
 .t-beaten { color: #7a6a62; }   /* a battle already won: step on it to fight again */
 .t-battle { color: var(--bad); font-weight: 600; } .t-boss { color: var(--c-foot); font-weight: 600; }
 .t-rogue { color: var(--c-rogue); font-weight: 600; } .t-secret { color: var(--c-garlic); font-weight: 600; }
+.t-epic { color: #c58cff; font-weight: 600; }   /* the Pool's epic quests */
 .t-sign { color: var(--sun); } .t-gate { color: var(--sun); font-weight: 600; }
 .t-player { color: #fff; font-weight: 600; background: #2c5a2a; }
 /* The Night Yard: a darker map, graves and frost */

@@ -1,5 +1,5 @@
 /* =====================================================================
-   world.js: the maps (the Lawn and the Night Yard), their battles and
+   world.js: the maps (the Lawn, the Night Yard and the Pool), their battles and
    what they unlock.
 
    The map is a list of text rows. Each character is one tile:
@@ -138,16 +138,105 @@ Object.assign(BATTLES, {
           waves: [['skeleton', 'skeleton', 'newspaper'], ['skeleton', 'skeleton', 'footballer'], ['skeleton', 'skeleton', 'skeleton', 'flag']], unlock: 'torchwood' },
 });
 
+// ======================================================================
+// World 3: the Pool (designed by Claude on the owner's request,
+// 2026-12-21, from the owner's world 3 sheet: notes/world-3-sheet.md).
+// Like the Night Yard: battle 1, then two paths in any order, the DRY
+// path north (2, 4, 6, 8: Zombonis and icy floors) and the POOL path
+// south (3, 5, 7, 9: water), and the boss (Shark Scuba) once all nine are
+// won. Extra tiles on this map:
+//     Q U V W  the epic quests (optional; each needs the Night Yard beaten
+//              and its plant in your garden)
+//     y  a hidden path to Dual Pistol Acorn's secret stage S: both look
+//        like grass until you've won 3 Pool battles quickly (under par)
+// Its battle keys are 'p' + the tile ('p1', 'pB', 'pQ', ...).
+// ======================================================================
+const POOL_MAP = [
+  '########################################',
+  '#"""""""""""""Q""""""U""""""S""""""""""#',
+  '#"""""?""""""":"""""":""""""y""""""""""#',
+  '#""""":::::2:::::4::::::6::::::8:::::""#',
+  '#""""":""""""""""""""""""""""""""""":""#',
+  '#""""":"""""""""""""""""""""""T""""":""#',
+  '#""?"":""""""""""""""""""""""""""""":""#',
+  '#L@:1::"""""""""""""""""""""""""""""B:G#',
+  '#""""":""~~~~~~~~~~~~~~~~~~~~~~~~~"":""#',
+  '#""""":""~~~~~~~~~~~~~~~~~~~~~~~~~"":""#',
+  '#""T"":""~~~~~~~~~~~~~~~~~~~~~~~~~"":"T#',
+  '#""""":::::3:::::5::::::7::::::9:::::""#',
+  '#"""""?""""""":"""""":"""""""""""":""""#',
+  '#"""""""""""""V""""""W""""""""""~~R~~""#',
+  '#"~~~~~~~~~""""""""""""""""""""~~~~~~~"#',
+  '########################################',
+];
+
+const POOL_SIGNS = {
+  '6,3': 'THE POOL. North is the DRY path, where Zombonis lay icy floors (and Zombie Bobsled Teams slide in on them). South is the POOL path, full of water. Take either way first; Shark Scuba only comes out once all nine fights are won.',
+  '2,6': 'EPIC QUESTS. Up here and down by the water wait four tough fights, each for one plant you already have. Win one and that plant can grow to level 15.',
+  '12,6': 'A dusty sign: "A sharpshooter likes a quick fight. Win three of these fights faster than most, and see who comes out to say howdy."',
+};
+
+// Pool battles. `cap15`: plants whose level cap goes from 10 to 15 when
+// it's won (the owner's list). `forPlant`: an epic quest, only open with
+// that plant in your garden. `par`: Dual Pistol Acorn's secret counts a
+// win in fewer rounds than this (set from bot averages, "a little faster
+// than average"). `swarm`: every zombie also gets Puff shroom's Swarm.
+// Unlocks: Tangle kelp (1), Endurian (2), Fire pea (8, dry path), Ice pea
+// (9, pool path), Cattail (rogue), Dual Pistol Acorn (secret).
+Object.assign(BATTLES, {
+  'p1': { name: 'Pool Gate', waves: [['basic', 'cone', 'pole'], ['bucket', 'pole', 'basic']], unlock: 'tanglekelp', cap15: ['peashooter'] },
+  // The dry path (north). Each Zomboni comes alone in its wave: with even
+  // one zombie beside it (and its Bobsled Teams), level-10 bot teams won
+  // under half the time.
+  'p2': { name: 'Sun Deck', waves: [['flag', 'cone', 'basic'], ['pole', 'bucket', 'basic']], unlock: 'endurian', cap15: ['sunflower'] },
+  'p4': { name: 'Snack Bar', waves: [['footballer', 'pole', 'cone'], ['zomboni']] },
+  'p6': { name: 'Ice Rink', waves: [['flag', 'footballer', 'cone'], ['zomboni'], ['pole', 'basic']] },
+  'p8': { name: 'Lifeguard Tower', waves: [['footballer', 'flag', 'pole'], ['zomboni'], ['footballer', 'basic']], unlock: 'firepea', cap15: ['chomper'] },
+  // The pool path (south).
+  'p3': { name: 'Shallow End', water: true, waves: [['basic', 'icecube', 'cone'], ['dolphin', 'cone', 'basic']], cap15: ['walnut'] },
+  'p5': { name: 'Diving Board', water: true, waves: [['scuba', 'basic', 'cone'], ['scuba', 'dolphin', 'icecube']] },
+  'p7': { name: 'Deep End', water: true, waves: [['octo', 'scuba', 'pole'], ['dolphin', 'octo', 'icecube']], cap15: ['potatomine'] },
+  'p9': { name: 'Pool Drain', water: true, waves: [['octo', 'scuba', 'dolphin'], ['icecube', 'icecube', 'scuba'], ['octo', 'dolphin', 'scuba']], unlock: 'icepea' },
+  'pB': { name: 'Shark Scuba', boss: true, water: true, waves: [['scuba', 'dolphin'], ['sharkscuba', 'scuba']],
+          needs: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'] },
+  'pR': { name: 'Rogue Cattail', optional: true, rogue: true, water: true, waves: [['dolphin', 'roguecat', 'dolphin']], unlock: 'cattail' },
+  'pS': { name: 'High Noon', optional: true, secret: true, waves: [['footballer', 'pole', 'flag'], ['footballer', 'footballer', 'pole', 'flag']], unlock: 'acorn' },
+  // Epic quests (the owner's): each one raises its plant's cap to 15.
+  'pQ': { name: 'Twin Footballs', optional: true, epic: true, forPlant: 'bonkchoy', waves: [['football', 'football']], cap15: ['bonkchoy'] },
+  'pU': { name: 'SWARM SWARM', optional: true, epic: true, forPlant: 'puffshroom', hail: true, swarm: true, waves: [['newspaper', 'roguepeco', 'newspaper']], cap15: ['puffshroom'] },
+  'pV': { name: 'Twin Shark Scubas', optional: true, epic: true, forPlant: 'cattail', water: true, waves: [['sharkscuba', 'sharkscuba']], cap15: ['cattail'] },
+  'pW': { name: 'Twin Disco', optional: true, epic: true, forPlant: 'peconalith', night: true, waves: [['disco', 'disco']], cap15: ['peconalith'] },
+});
+
+// Quick draw (Dual Pistol Acorn's secret): win in fewer rounds than `par`.
+// Each par is about 90% of the rounds level-10 bot teams took on average
+// to win (owner: "a little faster than average"), measured 2026-12-21.
+const POOL_PARS = { p1: 13, p2: 13, p3: 14, p4: 13, p5: 14, p6: 18, p7: 14, p8: 21, p9: 24, pB: 16, pR: 13 };
+Object.keys(POOL_PARS).forEach(k => { BATTLES[k].par = POOL_PARS[k]; });
+
+// Every Pool battle gives POOL_XP_MULT (1.5x) the XP (owner, 2026-12-21).
+Object.keys(BATTLES).filter(k => k[0] === 'p').forEach(k => { BATTLES[k].xpMult = POOL_XP_MULT; });
+
+// The plant (if any) whose level cap a battle raises to 15, looked up the
+// other way round: { peashooter: 'p1', ... }.
+const CAP15_STAGE = {};
+Object.keys(BATTLES).forEach(k => (BATTLES[k].cap15 || []).forEach(id => { CAP15_STAGE[id] = k; }));
+
+// Dual Pistol Acorn's secret stage shows up after this many quick wins.
+const secretPoolOpen = () => Object.keys(progress.fastWins || {}).filter(k => BATTLES[k] && BATTLES[k].par).length >= ACORN_FAST_WINS;
+
 // ---- The worlds ----------------------------------------------------------------
 // Each world has its map, signs, the prefix its battle keys use, and the
 // battle that opens it (beating the previous world's boss). The level cap
 // of each world is in WORLD_CAPS (config.js).
+// `next` / `back`: the worlds the gate G and the road back L lead to.
 const WORLDS = {
-  lawn:  { name: 'THE LAWN', map: LAWN_MAP, signs: SIGNS, prefix: '', opensAfter: null },
-  night: { name: 'THE NIGHT YARD', map: NIGHT_MAP, signs: NIGHT_SIGNS, prefix: 'n', opensAfter: 'B', night: true },
+  lawn:  { name: 'THE LAWN', map: LAWN_MAP, signs: SIGNS, prefix: '', opensAfter: null, next: 'night' },
+  night: { name: 'THE NIGHT YARD', map: NIGHT_MAP, signs: NIGHT_SIGNS, prefix: 'n', opensAfter: 'B', night: true, back: 'lawn', next: 'pool' },
+  pool:  { name: 'THE POOL', map: POOL_MAP, signs: POOL_SIGNS, prefix: 'p', opensAfter: 'nB', back: 'night' },
 };
-const WORLD_ORDER = ['lawn', 'night'];
+const WORLD_ORDER = ['lawn', 'night', 'pool'];
 const worldOpen = w => !WORLDS[w].opensAfter || !!progress.beaten[WORLDS[w].opensAfter];
 
-// What the Night Yard's far gate says.
-const GATE_TEXT = 'The Night Yard is quiet... for now. The next area is coming in a future update!';
+// What the Pool's far gate says.
+const GATE_TEXT = 'The Pool is calm... for now. The next area is coming in a future update!';

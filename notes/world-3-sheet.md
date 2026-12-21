@@ -68,7 +68,7 @@ Everything here is coded but **not in the game yet** (`unreleased`, and
 - **Bonk choy (twin footballs, epic quest, is what it sounds like):** 13: come and get me (100 sun, 2cd). 15: first impression: first attack of a wave does 1.5x damage
 - **Peconalith (twin disco):** 13: big bash: 10 power spread move, 75 sun, 2 cd. Doesn't get a second ability
 - **Cattail (twin shark scubas):** 13: needle barrage: 1x30 sharp, 75 sun, 0 cd. 15: :3: all attacks have a 3% chance to stun
-- **Puffshroom (SWARM SWARM epic quest; the level is rogue peconalith but both enemies get swarm added alongside their standard ability):** 13: holo spore. Doesn't get any other abilities
+- **Puffshroom (SWARM SWARM epic quest; the level is rogue peconalith but both enemies get swarm added alongside their standard ability; later: "give everyone swarm", your plants too, and puffs stop at 6):** 13: holo spore. Doesn't get any other abilities
 - The other plants' level 13s and 15s: coming from the owner
 - **Epic quests** have 2 conditions: beat Night (the Night Yard) and have the plant it is for unlocked.
 
