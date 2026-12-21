@@ -50,6 +50,9 @@ const BASIC_MOVES = RANDOM_POOL.filter(m => MOVES[m].power && !MOVES[m].sun && !
 // Bonk Choy and Peconalith already bring them.
 //   Vault on a plant "jumps over armor" and Back up calls dancers that
 //   fight for you (the owner's choices); see doMove and nextRound.
+// The levels a full kit learns its moves at (most plants): 1, 1, 1, 3, 6, 8, 10.
+const FULL_KIT = PLANTS.peashooter.learn;
+
 const ZOMBIE_ABILITIES = {
   pole:       { name: 'Vault', desc: 'Its first hit in each wave vaults over armor: it goes straight through armor and shields.', vault: true },
   footballer: { name: 'Charge', desc: 'It goes first in the first round of each wave, and its first attack in the wave does 1.25x damage.', charge: true },
@@ -82,8 +85,8 @@ function rollRandom(opts) {
     const firsts = PLANT_ORDER.map((id, i) => basics[i] || pick(BASIC_MOVES));
     const pool = shuffle(RANDOM_POOL.filter(m => !firsts.includes(m)));
     PLANT_ORDER.forEach((id, n) => {
-      // A zombie's ability has no move list, so the plant keeps its own levels.
-      const levels = (PLANTS[r.ability[id]] || PLANTS[id]).learn.map(([at]) => at);
+      // A zombie's ability has no move list, so the plant gets a full kit.
+      const levels = (PLANTS[r.ability[id]] ? PLANTS[r.ability[id]].learn : FULL_KIT).map(([at]) => at);
       const rest = pool.splice(0, levels.length - 1);
       r.learn[id] = levels.map((at, i) => [at, i === 0 ? firsts[n] : rest[i - 1]]);
     });
@@ -121,13 +124,14 @@ function plantDef(id, prog = progress) {
   if (defCache.defs[id]) return defCache.defs[id];
   const base = PLANTS[id];
   const zombie = ZOMBIE_ABILITIES[r.ability[id]];
-  // A zombie's ability keeps the plant's own move list and move count.
-  const owner = zombie ? { passive: zombie, learn: base.learn } : PLANTS[r.ability[id] || id];
+  // A zombie's ability has no move list of its own: the plant gets a full
+  // kit (moves at levels 1, 1, 1, 3, 6, 8 and 10).
+  const owner = zombie ? { passive: zombie, learn: FULL_KIT } : PLANTS[r.ability[id] || id];
   const d = Object.assign({}, base, {
     passive: owner.passive,
     maxMoves: owner.maxMoves,        // Swarm: 3
     fixedMoves: owner.fixedMoves,    // Idol: always brings all
-    learn: r.moves && r.learn[id] ? r.learn[id] : fitLearn(base.learn, owner.learn),
+    learn: r.moves && r.learn[id] ? r.learn[id] : fitLearn(base.learn, owner.learn, id),
   });
   const p = d.passive;
   // Swarm's stats (each puff) and Puff shroom without it.
@@ -140,11 +144,27 @@ function plantDef(id, prog = progress) {
   return d;
 }
 
+// Fill-in moves for the plants whose short kits come from their ability
+// (Tough, Taste test, Swarm, Idol). When one of them gets a different
+// ability with more move slots, these fill the empty slots (owner,
+// 2026-12-20: "give reasonable replacements"). Picked by Claude from the
+// existing moves to suit each plant. With their own ability they never
+// show up, because the plant's own moves come first at every level.
+const FILL_MOVES = {
+  walnut:     [[8, 'big_shell']],                                        // a nut that shields its team
+  chomper:    [[8, 'shatter']],                                          // a sharp bite that leaves armor Brittle, like Slobber
+  puffshroom: [[1, 'shroom_boost'], [8, 'goop_shot']],                   // mushroom support, and a spore hit on everyone
+  peconalith: [[1, 'shell_up'], [6, 'ground_pound'], [8, 'flatten']],    // stone: a shield, a slam on everyone, a crushing slam
+};
+
 // With random abilities but a plant's own moves: keep only the moves that
 // fit the ability's levels (Idol learns at 1, 1, 3 and 10, so Peashooter
 // with Idol keeps its first two level 1 moves and its level 3 and 10 ones).
-function fitLearn(own, schedule) {
-  const left = own.slice();
+// A plant with fill-in moves (FILL_MOVES) can use them for slots its own
+// kit doesn't have (Wal-nut with Strong will gets a level 8 move).
+function fitLearn(own, schedule, id) {
+  // Its own moves first at each level, then its fill-ins (a stable sort).
+  const left = own.concat(FILL_MOVES[id] || []).sort((a, b) => a[0] - b[0]);
   const out = [];
   schedule.forEach(([at]) => {
     const i = left.findIndex(([l]) => l === at);
