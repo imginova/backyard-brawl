@@ -629,11 +629,14 @@ function discoDazzle(u, t) {
 }
 
 // High noon (Dual Pistol Acorn): lock onto a random enemy (not a grave,
-// unless only graves are left). Reload calls this too.
+// unless only graves are left). Reload calls this too. Never the same enemy
+// twice in a row, unless it's the only one left (owner, 2026-12-21).
 function lockOn(u) {
   const foes = livingFoes(u);
   const zombies = foes.filter(t => !t.grave);
-  u.lockOn = pick(zombies.length ? zombies : foes) || null;
+  const list = zombies.length ? zombies : foes;
+  const fresh = list.filter(t => t !== u.lockOn);
+  u.lockOn = pick(fresh.length ? fresh : list) || null;
   if (u.lockOn) say(`${u.name} locks onto ${u.lockOn.name}.`);
 }
 

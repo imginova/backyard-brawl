@@ -500,7 +500,7 @@ const PLANTS = {
   // in fewer turns than their `par` and its stage appears (see winBattle).
   acorn: {
     name: 'Dual Pistol Acorn', color: 'c-acorn', hp: 70, atk: 20, spd: 12, unreleased: true,
-    passive: { name: 'High noon', desc: 'Locks onto a random enemy at the start of each of its turns: its single-target shots must go to that enemy.', highNoon: true },
+    passive: { name: 'High noon', desc: 'Locks onto a random enemy at the start of each of its turns (never the same one twice in a row, unless it\'s the only one left): its single-target shots must go to that enemy.', highNoon: true },
     learn: [[1, 'dual_shot'], [1, 'reload'], [1, 'big_shot'], [3, 'crippling_shot'], [6, 'bounty'], [8, 'bullet_rain'], [10, 'come_and_get_me']],
   },
   // Ice pea and Fire pea (owner, 2026-12-21): the rewards of world 3's two
