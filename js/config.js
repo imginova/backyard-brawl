@@ -165,6 +165,31 @@ const PROC_TURNS = 2;         // how long those chills and burns last (Claude's 
 const INSPIRE_TURNS = 2;      // Frosty / Fiery wait this long for the next hit (like Power)
 const BARRAGE_BRITTLE = 0.15; // Cold barrage: 15% chance each enemy is Brittle
 
+// World 3 "pool" plants and zombies (owner's sheet, 2026-12-21; the moves
+// and abilities the sheet left blank were designed by Claude).
+const SHARP_PART = 1 / 8;     // Endurian's Sharp: a contact hit on it sends 1/8 back
+const SPIKY_PART = 1 / 2;     // ...1/2 while Spike armor is up (Claude's move)
+const POKE_HP = 0.75;         // Cattail's Poke: 75% of a hit goes to HP, 25% to the shield
+const HOMING_ZAP = 0.15;      // Homing spike: 15% chance of a free Zap tail...
+const HOMING_MISSILE = 0.05;  // ...and 5% of a free Cat tail missile
+const ZAP_STUN = 0.1;         // Zap tail: 10% chance to stun
+const GRIP_SLOW = 0.25;       // Tangle kelp's Grip (Claude's): contact hits 25% Slowed
+const DRAG_UNDER_PART = 0.3;  // Drag under (Claude's): takes down a regular zombie at 30% HP or less
+const ICE_WEAK_MULT = 1.5;    // Zomboctopus is weak to ice: cold hits do 1.5x
+const TANGLE_SLOW = 0.25;     // Zomboctopus's Tangle: 25% chance to slow
+const BUBBLE_SLOW = 0.2;      // Bubble shot (Claude's): 20% chance to slow
+const SHARK_CIRCLE_POWER = 15; // Shark circle: the bite if the circled plant stays in the water
+
+// Level 13 moves and level 15 second abilities (world 3; nobody can reach
+// them until world 3 opens).
+const PEA_BARRAGE_CHANCE = 0.1;  // Peashooter 15: 10% chance its attack also fires...
+const PEA_BARRAGE_SHOTS = 4;     // ...4 peas at the target
+const VAMP_PART = 0.25;          // Sunflower 15: heals 25% of the damage it deals
+const BIG_SHELL_WALL = 50;       // Wal-nut 15: battles start with a 50 HP wall
+const BANG_POWER = 8;            // Potato Mine 15: Out with a bang
+const IMPRESSION_MULT = 1.5;     // Bonk Choy 15: first attack of a wave does 1.5x
+const MEOW_STUN = 0.03;          // Cattail 15 (:3:): every attack 3% chance to stun
+
 // ---- Rogue plants --------------------------------------------------------
 // Rogue plants are meant to be tougher than their area's boss (owner).
 // With the sheet's 150 HP, a test bot beat Rogue Bonk Choy more often

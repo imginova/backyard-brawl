@@ -64,7 +64,9 @@ function plantList(prog = progress) {
 function poolsFor(experimental) {
   const plants = experimental ? ALL_PLANTS : PLANT_ORDER;
   const zombies = Object.keys(ZOMBIES).filter(id => experimental || !ZOMBIES[id].unreleased);
-  const plantMoves = [...new Set(plants.flatMap(id => PLANTS[id].learn.map(([, m]) => m)))];
+  // With experimental features the level 13 moves (`learn13`, world 3) join too.
+  const kit = id => PLANTS[id].learn.concat(experimental ? PLANTS[id].learn13 || [] : []);
+  const plantMoves = [...new Set(plants.flatMap(id => kit(id).map(([, m]) => m)))];
   const zombieMoves = [...new Set(zombies.flatMap(id => ZOMBIES[id].moves))].filter(m => !plantMoves.includes(m));
   const moves = plantMoves.concat(zombieMoves);
   return {
