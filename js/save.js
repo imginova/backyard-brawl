@@ -138,12 +138,20 @@ function baseMove(id, m) {
 
 // The moves a plant has turned on, as learned. A saved move that no
 // longer exists is skipped here (not deleted from the save). Peconalith
-// (`fixedMoves`) always has every move it knows.
+// (`fixedMoves`) always has every move it knows, while that's 4 or fewer.
 function equippedBase(id) {
   const own = progress.owned[id];
-  if (plantDef(id).fixedMoves) return knownMoves(id, own ? own.lvl : 1);
+  if (bringsAll(id)) return knownMoves(id, own ? own.lvl : 1);
   const list = (own && own.equip || []).filter(m => MOVES[m]);
   return list.length ? list : startingMoves(id, own ? own.lvl : 1);
+}
+
+// Peconalith (`fixedMoves`) brings every move it knows "until levels past
+// 10 exist" (owner): once it knows more than MAX_MOVES (Big bash at level
+// 13), it picks its moves like everyone else.
+function bringsAll(id) {
+  const own = progress.owned[id];
+  return !!plantDef(id).fixedMoves && knownMoves(id, own ? own.lvl : 1).length <= MAX_MOVES;
 }
 
 // The moves a plant brings into battle, in the versions it picked.
@@ -153,7 +161,7 @@ function equipped(id) {
 
 // Team screen: turn a move on or off. Returns a message if it can't.
 function toggleMove(id, move) {
-  if (plantDef(id).fixedMoves) return `${PLANTS[id].name} always brings every move it knows.`;
+  if (bringsAll(id)) return `${PLANTS[id].name} always brings every move it knows.`;
   const own = progress.owned[id];
   const max = maxMovesOf(id);
   const list = equippedBase(id).slice();
@@ -216,10 +224,18 @@ function levelCap() {
   return Math.max(...WORLD_ORDER.filter(worldOpen).map(w => WORLD_CAPS[w]));
 }
 
+// One plant's cap: the world's cap, but only up to PLAIN_CAP (10) until
+// that plant's own stage is beaten (CAP15_STAGE in world.js; owner,
+// 2026-12-18: going past 10 is unlocked for EACH plant).
+function capFor(id) {
+  const stage = CAP15_STAGE[id];
+  return Math.min(levelCap(), stage && progress.beaten[stage] ? 15 : PLAIN_CAP);
+}
+
 function giveXp(id, amount) {
   const own = progress.owned[id];
   const lines = [];
-  const cap = levelCap();
+  const cap = capFor(id);
   if (!own || own.lvl >= cap) return lines;
   own.xp += Math.round(amount);
   while (own.lvl < cap && own.xp >= xpToNext(own.lvl)) {
@@ -229,7 +245,7 @@ function giveXp(id, amount) {
     plantDef(id).learn.filter(([at]) => at === own.lvl).forEach(([, m]) => {
       lines.push(`${PLANTS[id].name} learned ${MOVES[m].name}!`);
       const list = equippedBase(id);
-      if (!plantDef(id).fixedMoves && list.length < maxMovesOf(id) && !list.includes(m)) own.equip = list.concat(m);
+      if (!bringsAll(id) && list.length < maxMovesOf(id) && !list.includes(m)) own.equip = list.concat(m);
     });
   }
   if (own.lvl >= cap) own.xp = 0;
@@ -241,7 +257,8 @@ function giveXp(id, amount) {
 function unlockPlant(id) {
   if (progress.owned[id]) return false;
   const best = Math.max(1, ...Object.values(progress.owned).map(o => o.lvl));
-  const lvl = Math.max(1, best - JOIN_BELOW_BEST);
+  // ...but never above its own cap (a plant at 15 doesn't lift a new one past 10).
+  const lvl = Math.min(capFor(id), Math.max(1, best - JOIN_BELOW_BEST));
   progress.owned[id] = { lvl, xp: 0, equip: startingMoves(id, lvl) };
   if (teamIds().length < MAX_TEAM) progress.team.push(id);
   saveProgress();

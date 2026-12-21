@@ -10,7 +10,7 @@
                 shares one, and a few are left out each game
      zombies    every zombie type is swapped for another everywhere it
                 appears; bosses and rogues swap among themselves
-     gimmicks   every battle with gimmicks (night, graves, hail) rolls
+     gimmicks   every battle with gimmicks (night, graves, hail, water) rolls
                 new ones, as many as it had
      experimental  the things not in the game yet (world 3) join all
                 of the pools above
@@ -109,10 +109,10 @@ const ZOMBIE_ABILITIES = {
 // Random gimmicks (owner, 2026-12-21: "like zombies, each gimmick is
 // rolled for each level that contains one"): a battle that has gimmicks
 // gets the same number of them, each one rolled at random (no gimmick
-// twice in one battle). Battles without gimmicks stay plain. Water only
-// joins with experimental features.
-const GIMMICKS = ['night', 'graves', 'hail'];
-const EXPERIMENTAL_GIMMICKS = ['water'];
+// twice in one battle). Battles without gimmicks stay plain. Water was
+// experimental until the Pool came out; it's a normal gimmick now.
+const GIMMICKS = ['night', 'graves', 'hail', 'water'];
+const EXPERIMENTAL_GIMMICKS = [];
 const ALL_GIMMICKS = GIMMICKS.concat(EXPERIMENTAL_GIMMICKS);
 const GIMMICK_BATTLES = Object.keys(BATTLES).filter(k => ALL_GIMMICKS.some(g => BATTLES[k][g]));
 
