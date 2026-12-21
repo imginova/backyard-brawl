@@ -15,7 +15,7 @@ let currentScreen = 'title';   // not called `screen`: that name is taken by the
 
 function show(name) {
   currentScreen = name;
-  ['title', 'files', 'map', 'team', 'battle'].forEach(s => { $('scr-' + s).hidden = s !== name; });
+  ['title', 'files', 'map', 'team', 'quests', 'battle'].forEach(s => { $('scr-' + s).hidden = s !== name; });
 }
 
 // ---- Title ------------------------------------------------------------------
@@ -170,6 +170,7 @@ function fixPos() {
 function renderMap() {
   const w = curWorld();
   document.querySelector('#scr-map .area').textContent = w.name;
+  $('btnQuests').hidden = !questsOpen();
   $('m-map').classList.toggle('night', !!w.night);
   const { x: px, y: py } = progress.pos;
   $('m-map').innerHTML = w.map.map((row, y) => [...row].map((ch, x) => {
@@ -274,7 +275,7 @@ function areaText(def) {
   if (def.graves) parts.push('Graves');
   if (def.hail) parts.push('Hail');
   if (def.water) parts.push('Water');
-  if (def.swarm) parts.push('Every zombie has Swarm');
+  if (def.swarm) parts.push('Everyone has Swarm');
   return parts.join(' · ');
 }
 
@@ -321,6 +322,40 @@ function fight() {
   const key = mapMsg.battle;
   mapMsg = null;
   startBattle(key);
+}
+
+// ---- Epic quests screen ------------------------------------------------------------
+// The epic quests have their own screen instead of map tiles (owner,
+// 2026-12-21). The button shows once the Night Yard is beaten (the first
+// of a quest's two conditions); each quest also needs its plant.
+const questsOpen = () => !!progress.beaten.nB;
+
+function goQuests() {
+  if (!questsOpen()) return;
+  mapMsg = null;
+  show('quests');
+  renderQuests();
+}
+
+function renderQuests() {
+  $('q-list').innerHTML = EPIC_QUESTS.map(key => {
+    const def = battleDef(key);
+    const plant = PLANTS[def.forPlant].name;
+    const ready = !!progress.owned[def.forPlant];
+    const won = progress.beaten[key];
+    const area = areaText(def);
+    const waves = def.waves.map((w, i) => `${i + 1}) ${esc(zombieList(w))}`).join('<br>');
+    const status = won ? `<span class="good">Won! ${esc(plant)} can grow to level 15.</span>`
+      : ready ? `Win it and <b>${esc(plant)}</b> can grow to level 15.`
+      : `<span class="dim">Find ${esc(plant)} first.</span>`;
+    const button = ready ? `<button data-quest="${key}">${won ? 'Fight again (half XP)' : 'Fight!'}</button>` : '';
+    return `<div class="quest ${won ? 'done' : ''} ${ready ? '' : 'locked'}">
+      <div><b class="t-epic">${esc(def.name)}</b> <span class="dim">for ${esc(plant)}</span></div>
+      ${area ? `<div class="dim">${area}</div>` : ''}
+      <div class="small">${waves}</div>
+      <div>${status}</div>${button}
+    </div>`;
+  }).join('');
 }
 
 // ---- Team screen ------------------------------------------------------------------

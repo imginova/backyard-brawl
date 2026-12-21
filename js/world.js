@@ -145,16 +145,17 @@ Object.assign(BATTLES, {
 // path north (2, 4, 6, 8: Zombonis and icy floors) and the POOL path
 // south (3, 5, 7, 9: water), and the boss (Shark Scuba) once all nine are
 // won. Extra tiles on this map:
-//     Q U V W  the epic quests (optional; each needs the Night Yard beaten
-//              and its plant in your garden)
 //     y  a hidden path to Dual Pistol Acorn's secret stage S: both look
 //        like grass until you've won 3 Pool battles quickly (under par)
-// Its battle keys are 'p' + the tile ('p1', 'pB', 'pQ', ...).
+// Its battle keys are 'p' + the tile ('p1', 'pB', ...). The epic quests
+// ('pQ', 'pU', 'pV', 'pW') aren't on the map: they have their own screen,
+// opened with the "Epic quests" button (owner, 2026-12-21). Their keys
+// stayed the same, so quests won on the map version still count.
 // ======================================================================
 const POOL_MAP = [
   '########################################',
-  '#"""""""""""""Q""""""U""""""S""""""""""#',
-  '#"""""?""""""":"""""":""""""y""""""""""#',
+  '#"""""""""""""""""""""""""""S""""""""""#',
+  '#"""""?"""""""""""""""""""""y""""""""""#',
   '#""""":::::2:::::4::::::6::::::8:::::""#',
   '#""""":""""""""""""""""""""""""""""":""#',
   '#""""":"""""""""""""""""""""""T""""":""#',
@@ -164,15 +165,15 @@ const POOL_MAP = [
   '#""""":""~~~~~~~~~~~~~~~~~~~~~~~~~"":""#',
   '#""T"":""~~~~~~~~~~~~~~~~~~~~~~~~~"":"T#',
   '#""""":::::3:::::5::::::7::::::9:::::""#',
-  '#"""""?""""""":"""""":"""""""""""":""""#',
-  '#"""""""""""""V""""""W""""""""""~~R~~""#',
+  '#"""""?""""""""""""""""""""""""""":""""#',
+  '#"""""""""""""""""""""""""""""""~~R~~""#',
   '#"~~~~~~~~~""""""""""""""""""""~~~~~~~"#',
   '########################################',
 ];
 
 const POOL_SIGNS = {
   '6,3': 'THE POOL. North is the DRY path, where Zombonis lay icy floors (and Zombie Bobsled Teams slide in on them). South is the POOL path, full of water. Take either way first; Shark Scuba only comes out once all nine fights are won.',
-  '2,6': 'EPIC QUESTS. Up here and down by the water wait four tough fights, each for one plant you already have. Win one and that plant can grow to level 15.',
+  '2,6': 'EPIC QUESTS. Four tough fights, each for one plant you already have: open them with the "Epic quests" button (E) at the top. Win one and that plant can grow to level 15.',
   '12,6': 'A dusty sign: "A sharpshooter likes a quick fight. Win three of these fights faster than most, and see who comes out to say howdy."',
 };
 
@@ -221,6 +222,12 @@ Object.keys(BATTLES).filter(k => k[0] === 'p').forEach(k => { BATTLES[k].xpMult 
 // other way round: { peashooter: 'p1', ... }.
 const CAP15_STAGE = {};
 Object.keys(BATTLES).forEach(k => (BATTLES[k].cap15 || []).forEach(id => { CAP15_STAGE[id] = k; }));
+
+// The epic quests, in the order their screen lists them.
+const EPIC_QUESTS = Object.keys(BATTLES).filter(k => BATTLES[k].epic);
+
+// The world a battle key belongs to ('n3' -> 'night', 'p1' -> 'pool').
+const worldOfKey = key => WORLD_ORDER.find(w => WORLDS[w].prefix && key.startsWith(WORLDS[w].prefix)) || 'lawn';
 
 // Dual Pistol Acorn's secret stage shows up after this many quick wins.
 const secretPoolOpen = () => Object.keys(progress.fastWins || {}).filter(k => BATTLES[k] && BATTLES[k].par).length >= ACORN_FAST_WINS;

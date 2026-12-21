@@ -252,13 +252,16 @@ function giveXp(id, amount) {
   return lines;
 }
 
-// unlockPlant gives you a new plant, one level below your best plant
-// (JOIN_BELOW_BEST), and puts it in the team if there's room.
-function unlockPlant(id) {
+// unlockPlant gives you a new plant and puts it in the team if there's
+// room. On the Lawn it joins at your best plant's level (JOIN_BELOW_BEST);
+// one won in the Night Yard or the Pool (`key`, the battle that gave it)
+// joins at LATE_JOIN_LEVEL (owner, 2026-12-21: level 5).
+function unlockPlant(id, key) {
   if (progress.owned[id]) return false;
   const best = Math.max(1, ...Object.values(progress.owned).map(o => o.lvl));
-  // ...but never above its own cap (a plant at 15 doesn't lift a new one past 10).
-  const lvl = Math.min(capFor(id), Math.max(1, best - JOIN_BELOW_BEST));
+  const start = key && worldOfKey(key) !== 'lawn' ? LATE_JOIN_LEVEL : Math.max(1, best - JOIN_BELOW_BEST);
+  // ...but never above its own cap.
+  const lvl = Math.min(capFor(id), start);
   progress.owned[id] = { lvl, xp: 0, equip: startingMoves(id, lvl) };
   if (teamIds().length < MAX_TEAM) progress.team.push(id);
   saveProgress();
