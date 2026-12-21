@@ -119,6 +119,11 @@ const HAIL_ATK = 10;
 // to them, 10 a round instead of 2 (owner, 2026-12-20: "significantly weak").
 const HAIL_WEAK_MULT = 5;
 
+// ---- Zombie moves that debuff (owner, 2026-12-20) -------------------------
+const BONE_BRITTLE_CHANCE = 0.25;  // Bone toss: 25% chance the target is Brittle
+const DISCO_STATUS_CHANCE = 0.15;  // Disco baller: 15% chance for EACH debuff on each plant it hits
+const ZOMBIE_DEBUFF_TURNS = 2;     // how long those last (Stunned just skips 1 turn)
+
 // ---- Rogue plants --------------------------------------------------------
 // Rogue plants are meant to be tougher than their area's boss (owner).
 // With the sheet's 150 HP, a test bot beat Rogue Bonk Choy more often

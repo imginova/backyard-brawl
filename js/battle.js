@@ -487,6 +487,18 @@ function sizeSacrifice(u, t) {
   if (cost > 0 && !u.down) { u.hp -= cost; say(`${u.name} gives up ${cost} HP.`); }
 }
 
+// Disco baller: every bad status gets its own DISCO_STATUS_CHANCE roll on
+// the target. Spiked hits come from the one who threw it, and Provoked
+// makes the target aim at it (see validTargets).
+function discoDazzle(u, t) {
+  DEBUFFS.forEach(k => {
+    if (t.down || !chance(DISCO_STATUS_CHANCE)) return;
+    if (!addStatus(t, k, k === 'stun' ? 1 : ZOMBIE_DEBUFF_TURNS)) return;
+    if (k === 'spikes') t.spikedBy = u;
+    if (k === 'provoked') t.provokedBy = u;
+  });
+}
+
 // Holo spore: a random plant without an extra life gets one.
 function holoSpore(u) {
   const t = pick(alliesOf(u).filter(a => !a.lives));
@@ -705,7 +717,13 @@ function canUse(u, id) {
 
 function validTargets(u, mv) {
   const ok = t => !mv.ok || mv.ok(u, t);
-  if (mv.target === 'foe') return livingFoes(u).filter(ok);
+  if (mv.target === 'foe') {
+    // A Provoked plant (Disco baller) can only aim at whoever provoked it,
+    // while that one is still standing.
+    const p = u.plant && u.st.provoked && u.provokedBy;
+    if (p && !p.down && !p.airborne) return ok(p) ? [p] : [];
+    return livingFoes(u).filter(ok);
+  }
   if (mv.target === 'ally') return alliesOf(u).filter(ok);
   if (mv.target === 'otherAlly') return alliesOf(u).filter(t => t !== u && ok(t));
   if (mv.target === 'deadAlly') return alliesOf(u, true).filter(t => t.down);
