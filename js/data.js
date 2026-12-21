@@ -602,9 +602,11 @@ const PLANTS = {
   },
   // Ice pea and Fire pea (owner, 2026-12-21): the rewards of world 3's two
   // paths (Ice pea on the pool path, Fire pea on the other). Neither has a
-  // level 8 move (owner). Ice pea is `ice`, so hail doesn't hurt it.
+  // level 8 move (owner). Ice pea is `ice`, so hail doesn't hurt it. Its HP
+  // went from 90 to 110 (owner, 2026-12-21) after it ranked last of the 21
+  // plants in bot tests.
   icepea: {
-    name: 'Ice pea', color: 'c-icepea', hp: 90, atk: 6, spd: 10, ice: true,
+    name: 'Ice pea', color: 'c-icepea', hp: 110, atk: 6, spd: 10, ice: true,
     passive: { name: 'Frost', desc: 'Each hit has a 10% chance to chill the enemy (Slowed for 2 turns).', frost: true },
     learn: [[1, 'ice_pea_shot'], [1, 'ice_ball'], [1, 'ice_wall'], [3, 'chilling_inspiration'], [6, 'cold_barrage'], [10, 'snowball_fury']],
   },

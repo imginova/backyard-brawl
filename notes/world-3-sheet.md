@@ -18,7 +18,7 @@ Everything here is coded but **not in the game yet** (`unreleased`, and
 - Moves: blank on the sheet (designed by Claude, see below)
 
 ### Ice pea (in the pool path)
-- Hp: 90 · Attack: 6 · Speed: 10
+- Hp: 90 (raised to 110 by the owner on 2026-12-21, after bot rankings) · Attack: 6 · Speed: 10
 - Ability: frost: 10% chance of chilling enemy on hit (no level 8)
 - Basic attack: ice pea shot: 5 power, non contact cold attack
 - Secondary: ice Ball: 8 power cold, non contact, enemy is chilled for 2 turns, 35 sun, 2 cd
