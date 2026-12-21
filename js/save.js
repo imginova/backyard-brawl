@@ -2,11 +2,11 @@
    save.js: your progress (plants, team, beaten battles, where you are)
    and the rules for leveling up and unlocking plants.
 
-   There are SAVE_FILES save files (5). File 1 is saved in the browser
+   There are SAVE_FILES save files (15). File 1 is saved in the browser
    under "backyardbrawl:save2", the key the single save always used, so
    the save players already had simply became file 1 (owner, 2026-12-20:
    "the player's current file becomes save 1 instead of deleted"). Files
-   2 to 5 are "save2-2" to "save2-5". The file being played is remembered
+   2 to 15 are "save2-2" to "save2-15". The file being played is remembered
    under "backyardbrawl:file".
    loadProgress() keeps EVERY key it finds in an old save, even ones it
    doesn't know, so a newer or older version of the game never throws

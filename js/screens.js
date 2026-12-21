@@ -84,6 +84,7 @@ function startNewGame() {
       unlocks: document.querySelector('input[name="unlocks"]:checked').value,
       moves: $('f-moves').checked,
       abilities: $('f-abilities').checked,
+      zombies: $('f-zombies').checked,
     });
     if (!random) { $('f-newMsg').textContent = 'Turn on at least one random option (or pick Normal).'; return; }
   }
@@ -258,7 +259,8 @@ function areaText(def) {
   return parts.join(' · ');
 }
 
-const zombieList = wave => wave.map(id => ZOMBIES[id].name).join(', ');
+// The zombies in a wave, as they'll really show up (swapped with Random zombies).
+const zombieList = wave => wave.map(id => ZOMBIES[zombieFor(id)].name).join(', ');
 
 function openPrebattle(key) {
   const def = BATTLES[key];
