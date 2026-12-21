@@ -376,6 +376,58 @@ ff  k  k  ff`,
      g
   ggggggg`,
   },
+  // World 3 "pool" plants (not in the game yet).
+  // Tangle kelp: a knot of kelp with eyes, poking out of the water.
+  tanglekelp: {
+    pal: { a: '#6fa84a', d: '#3f6a2a', k: EYE, w: '#4a90c8' },
+    art: art`
+  ~\|/~
+ ~(o_o)~
+  )\ /(
+ (( Y ))
+~~~~~~~~~ `,
+    ink: art`
+  d   d
+ d k k d
+
+
+wwwwwwwww`,
+  },
+  // Endurian: a grumpy spiky durian.
+  endurian: {
+    pal: { a: '#c8c84a', s: '#7f8a24', k: EYE },
+    art: art`
+  /\/\/\
+ < o  o >
+<   ^^   >
+ <\____/>
+  \/\/\/ `,
+    ink: art`
+  ssssss
+   k  k
+
+ s      s
+  ssssss`,
+  },
+  // Cattail: a cat with a cattail on its head and a spiked tail, sitting
+  // on a lily pad.
+  cattail: {
+    pal: { a: '#f0c8e8', c: '#8a5a2e', g: STEM, k: EYE },
+    art: art`
+    |
+   (#)
+  /\_/\
+ ( o.o )~>
+  > ^ <
+ (_____) `,
+    ink: art`
+    g
+   ccc
+
+   k k  cc
+
+ ggggggg`,
+  },
 
   // ================= ZOMBIES =================
   basic: {
@@ -541,6 +593,119 @@ mmwrwmm   m
 mmmmmmmmmmm
  ddd   ddd`,
   },
+  // World 3 water zombies (not in the game yet).
+  // Scuba Zombie: goggles and a snorkel.
+  scuba: {
+    pal: { ...ZOMBIE_PAL, g: '#4ab0d8', y: '#f0c030', w: '#4a90c8' },
+    art: art`
+    ,,,  _
+   (O_O)|
+~==/[V]\|
+   |   |
+  ~~~~~~~ `,
+    ink: art`
+    hhh  y
+   gggggy
+acccwrwcy
+   c   c
+  wwwwwww`,
+  },
+  // A diving Scuba Zombie: only bubbles show.
+  scubaUnder: {
+    pal: { a: '#9fd8ff', w: '#4a90c8' },
+    art: art`
+
+    o
+   o  O
+  ~~~~~~~
+ ~~~~~~~~~ `,
+    ink: art`
+
+
+
+  wwwwwww
+ wwwwwwwww`,
+  },
+  // Shark Scuba: a Scuba Zombie in a grey shark suit, with a fin.
+  sharkscuba: {
+    pal: { ...ZOMBIE_PAL, c: '#6f7f90', f: '#9aa8b8', g: '#4ab0d8', y: '#f0c030', w: '#4a90c8' },
+    art: art`
+    /|   _
+   (O_O)|
+~==/[V]\|
+  /|   |\
+  ~~~~~~~ `,
+    ink: art`
+    ff   y
+   gggggy
+acccwrwcy
+  cc   cc
+  wwwwwww`,
+  },
+  // A diving Shark Scuba: just its fin.
+  sharkUnder: {
+    pal: { a: '#9aa8b8', w: '#4a90c8' },
+    art: art`
+
+     /|
+  ~~/_|~~
+ ~~~~~~~~~ `,
+    ink: art`
+
+
+  ww   ww
+ wwwwwwwww`,
+  },
+  // Dolphin Rider: a zombie on a dolphin (nose to the left, like the zombies).
+  dolphin: {
+    pal: { ...ZOMBIE_PAL, d: '#7aa8c8', w: '#4a90c8' },
+    art: art`
+    ,,,
+   (x_o)
+  _/[V]\__
+<'______/>
+ ~~~~~~~~ `,
+    ink: art`
+    hhh
+    k k
+  dcwrwcdd
+dddddddddd
+ wwwwwwww`,
+  },
+  // Zomboctopus: a zombie wearing an octopus.
+  octo: {
+    pal: { ...ZOMBIE_PAL, o: '#b060c0' },
+    art: art`
+   .--.
+  (o  o)
+  /(x_o)\
+~==/[V]\~
+ ~/   \~ `,
+    ink: art`
+   oooo
+  ok  ko
+  o k k o
+acccwrwco
+ oc   co`,
+  },
+  // Rogue Cattail: the same cat, angry red.
+  roguecat: {
+    pal: { a: '#f0a0a0', c: '#c0304a', g: '#c0304a', k: '#ff6f8a' },
+    art: art`
+    |
+   (#)
+  /\_/\
+ ( >.< )~>
+  > ^ <
+ (_____) `,
+    ink: art`
+    g
+   ccc
+
+   k k  cc
+
+ ggggggg`,
+  },
   // Bobsled Rider: a plain zombie in a bobsled helmet.
   rider: {
     pal: { ...ZOMBIE_PAL, b: '#7fb0e0' },
@@ -677,6 +842,8 @@ function spriteKey(u) {
   if (u.blaze && u.id === 'sunflower') return 'solarblaze';   // other plants keep their own drawing
   if (u.id === 'sunshroom') return ['sunshroomS', 'sunshroom', 'sunshroomL'][u.stage];
   if (BARE[u.id] && u.armorMax > 0 && u.armor <= 0) return BARE[u.id];
+  // A diving Scuba Zombie: just bubbles (a Shark Scuba shows its fin).
+  if (u.diving) return u.id === 'sharkscuba' ? 'sharkUnder' : 'scubaUnder';
   return u.id;
 }
 

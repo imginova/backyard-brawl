@@ -49,7 +49,9 @@ function makePlant(id) {
     hp, atk: d.atk, spd: d.spd, armor: 0, moves: equipped(id),
     puffHp: swarm ? d.hp : 0, growBase: { hp: d.hp, atk: d.atk },
     // Reanimate (a zombie ability, Random mode): one extra life each battle.
-    lives: has({ def: d }, 'reanimate') ? 1 : 0 });
+    lives: has({ def: d }, 'reanimate') ? 1 : 0,
+    // Level 15 (world 3): its second ability (see passiveOf).
+    p15: own && own.lvl >= 15 && d.passive15 ? d.passive15 : null });
 }
 
 function makeZombie(id) {
@@ -64,7 +66,18 @@ function makeZombie(id) {
 // ---- Small lookups ------------------------------------------------------
 // A unit's ability. It changes in a blazing form (Flame shift).
 // Disabled (Crippling shot): no ability at all while it lasts.
-const passiveOf = u => (u.st && u.st.disabled ? {} : (u.blaze ? u.blazeForm.passive : u.def.passive) || {});
+// A plant at level 15 with a second ability (`passive15`, world 3) has both
+// at once: they're merged into one (kept on the unit, so it's done once).
+function passiveOf(u) {
+  if (u.st && u.st.disabled) return {};
+  const base = (u.blaze ? u.blazeForm.passive : u.def.passive) || {};
+  if (!u.p15) return base;
+  if (u.p15for !== base) {
+    u.p15for = base;
+    u.p15both = Object.assign({}, base, u.p15, { name: `${base.name} + ${u.p15.name}`, desc: `${base.desc} ${u.p15.name}: ${u.p15.desc}` });
+  }
+  return u.p15both;
+}
 const has = (u, flag) => !!passiveOf(u)[flag];
 const isBig = t => t.boss || t.rogue;   // bosses and rogue plants
 // Graves and the Zomboni are nothing but armor: every hit goes into it.
@@ -91,7 +104,7 @@ function moveFor(u, id) {
   const mv = MOVES[id];
   return u.blaze && mv.blazeMove ? MOVES[mv.blazeMove] : mv;
 }
-const needsTarget = mv => ['foe', 'ally', 'otherAlly', 'deadAlly'].includes(mv.target);
+const needsTarget = mv => ['foe', 'ally', 'otherAlly', 'deadAlly', 'twoAllies'].includes(mv.target);
 
 function say(text) {
   B.log.push(text);
@@ -129,6 +142,9 @@ function startBattle(key) {
   if (def.hail) say('Hail is falling: everyone but ice takes a little damage every round.');
   if (def.graves) say('Graves stand among the zombies. Break them before the last wave, or they turn into zombies!');
   if (def.water) say('Water! Zombies wade in it; plants step in when they make contact. Electric splashes through it, fire heats it, cold chills it.');
+  // Wal-nut at level 15 (Big shell): the battle starts with a wall, like Guard's.
+  const shells = B.allies.filter(a => has(a, 'bigShell'));
+  if (shells.length) { B.wall += BIG_SHELL_WALL * shells.length; say(`${shells[0].name}'s big shell puts up a ${B.wall} HP wall.`); }
   spawnWave(0);
   show('battle');
   render();
@@ -152,7 +168,8 @@ function spawnWave(i) {
   // Water: zombies start in it (graves don't count); the Ice Cube Zombie
   // turns the water cold when it shows up.
   if (B.water) {
-    B.foes.forEach(z => { if (!z.grave && z.inWater == null) z.inWater = true; });
+    // (Rogue Cattail's lily pad keeps it out.)
+    B.foes.forEach(z => { if (!z.grave && z.inWater == null) z.inWater = !has(z, 'lilyPad'); });
     if (wave.some(z => z.def.chills)) setWater('cold');
   }
   // Zomboni: lays an icy floor when it shows up.
@@ -160,6 +177,10 @@ function spawnWave(i) {
   // Football Zombie's Charge: it goes first in its first round. A plant
   // with Charge (Random mode) gets it again at the start of every wave.
   [...B.foes, ...B.allies].forEach(z => { if (!z.down && has(z, 'charge')) { z.chargeReady = true; z.firstRounds = 1; } });
+  // Dolphin Rider's Dolphin hop: first in its first round, over the shields.
+  [...B.foes, ...B.allies].forEach(z => { if (!z.down && has(z, 'dolphinHop')) { z.hopReady = true; z.firstRounds = 1; } });
+  // Bonk Choy at level 15 (First impression): ready again every wave.
+  B.allies.forEach(a => { a.impressReady = !a.down && has(a, 'firstImpression'); });
   // Potato Mine's Armed: armed again at the start of every wave.
   B.allies.forEach(a => { if (!a.down && has(a, 'mine')) a.armed = true; });
   // Vault on a plant (Random mode): its first hit each wave goes through armor.
@@ -230,7 +251,23 @@ function startTurn(u) {
   B.actor = u;
   B.phase = 'busy';
   B.pick = null;
+  B.first = null;   // the first of two picks (Double shell donate)
   u.freeUsed = {};
+  // Scuba Zombie's Dive: it comes back up for its own turn.
+  if (u.diving) { u.diving = false; say(`${u.name} surfaces!`); }
+  // Shark circle: the plant it circled last turn gets bitten if it's
+  // still in the water; one that climbed out gets away.
+  if (u.circling) {
+    const t = u.circling;
+    u.circling = null;
+    if (!t.down && inWaterOf(t)) {
+      say(`${u.name} strikes ${t.name} from below!`);
+      hit(u, t, SHARK_CIRCLE_POWER, { type: 'sharp', contact: true });
+      flushTally();
+      if (resolveEnd()) return;
+      if (u.down) return endTurn(u);
+    } else if (!t.down) say(`${t.name} got out of the water in time!`);
+  }
   // High noon (Dual Pistol Acorn): lock onto a random enemy each turn.
   if (has(u, 'highNoon')) lockOn(u);
   if (has(u, 'sunny')) { addSun(SUNNY_SUN); say(`${u.name} makes ${SUNNY_SUN} sun.`); }
@@ -301,6 +338,12 @@ function endTurn(u) {
       if (B.water === 'hot') { u.armor = Math.max(0, u.armor - n); say(`${u.name}'s ice cube melts (-${n}).`); armorCheck(u); }
       else if (B.water === 'cold' && u.armor < u.armorMax) { u.armor = Math.min(u.armorMax, u.armor + n); say(`${u.name}'s ice cube refreezes (+${n}).`); }
     }
+    // Scuba Zombie's Dive (water battles only): after every other turn it
+    // dives, and stays under until its next turn starts.
+    if (has(u, 'dive') && B.water && !u.down) {
+      u.diveTurns = (u.diveTurns || 0) + 1;
+      if (u.diveTurns % 2 === 1) { u.diving = true; say(`${u.name} dives under the water!`); }
+    }
     // Swarm (Puff shroom) gains a puff after each of its turns.
     if (has(u, 'swarm') && !u.down) {
       u.hp += u.puffHp; u.maxHp += u.puffHp;
@@ -335,6 +378,10 @@ function endTurn(u) {
 // zaps, so they can't set off more reactions). Returns the damage done.
 function hit(src, t, power, o = {}) {
   if (!t || t.down) return 0;
+  // Scuba Zombie's Dive: while it's under, only Slam moves (`o.slam`),
+  // homing moves (`o.homing`) and the water itself (the electric splash)
+  // can reach it.
+  if (t.diving && !o.slam && !o.homing && !o.splash) { say(`${t.name} is underwater: the hit can't reach it!`); return 0; }
   const type = o.type || 'blunt';
   // `o.fixed`: an exact amount (water's electric splash), not from power.
   let d = o.fixed != null ? o.fixed : power * src.atk / DAMAGE_DIV;
@@ -354,6 +401,7 @@ function hit(src, t, power, o = {}) {
   }
   if (has(t, 'tough') && !['sharp', 'fire', 'explosion'].includes(type)) d *= TOUGH_MULT;
   if (t.st.brittle) d *= BRITTLE_MULT;
+  if (t.def.iceWeak && type === 'ice') d *= ICE_WEAK_MULT;   // Zomboctopus: weak to ice
   // Chomper's Taste test: +25% for every earlier Chomper hit on this enemy.
   const tastes = has(src, 'tasteTest') && !o.noTaste && o.fixed == null;
   if (tastes) d *= 1 + TASTE_STEP * t.tasted;
@@ -382,7 +430,12 @@ function hit(src, t, power, o = {}) {
   //   goes past it.
   let toHp = left, soaked = 0;
   const solid = allArmor(t);
-  if (t.armor > 0 && left > 0 && (!o.pierce || solid)) {
+  // Cattail's Poke: only 25% of the hit goes into the shield, 75% to HP.
+  if (has(src, 'poke') && !solid && !o.pierce && t.armor > 0 && left > 0) {
+    soaked = Math.min(t.armor, Math.round(left * (1 - POKE_HP)));
+    t.armor -= soaked;
+    toHp = left - soaked;
+  } else if (t.armor > 0 && left > 0 && (!o.pierce || solid)) {
     const part = has(src, 'heavy') && type === 'blunt' && !solid ? left / 2 : left;
     // Ice Cube Zombie's cube: fire melts it 1.5x faster, cold does 1/1.5.
     const ice = t.def.iceCube ? (type === 'fire' ? ICE_CUBE_FIRE : type === 'ice' ? 1 / ICE_CUBE_FIRE : 1) : 1;
@@ -401,9 +454,17 @@ function hit(src, t, power, o = {}) {
   row.hp += toHp; row.armor += soaked; row.wall = (row.wall || 0) + walled;
   B.tally.set(t, row);
   (type === 'explosion' ? sfx.boom : type === 'electric' ? sfx.zap : sfx.hit)();
+  t.lastHitBy = src;   // who hit it last (Out with a bang)
   armorCheck(t);
   if (t.hp <= 0) wilt(t);
   if (tastes) tasted(src, t);
+  const dealt = toHp + soaked + walled;
+  // Vamp (Sunflower at level 15): heals a share of what it deals, even as
+  // Solar Blaze.
+  if (has(src, 'vamp') && src.side !== t.side && !src.down) {
+    const n = heal(src, dealt * VAMP_PART, true);
+    if (n) say(`${src.name} drains ${n} HP.`);
+  }
 
   // Blaze: every attack burns.
   if (has(src, 'blaze') && !t.down) addStatus(t, 'burn', 2);
@@ -414,6 +475,10 @@ function hit(src, t, power, o = {}) {
     if (has(src, 'scorch') && chance(SCORCH_CHANCE)) addStatus(t, 'burn', PROC_TURNS);
     if (src.st.frosty) { delete src.st.frosty; addStatus(t, 'slow', PROC_TURNS); }
     if (src.st.fiery) { delete src.st.fiery; addStatus(t, 'burn', PROC_TURNS); }
+    // Tangle kelp's Grip: contact hits sometimes Slow.
+    if (has(src, 'grip') && o.contact && chance(GRIP_SLOW)) addStatus(t, 'slow', 2);
+    // Cattail at level 15 (:3:): any attack can stun (bosses and rogues are Slowed).
+    if (has(src, 'meow') && chance(MEOW_STUN)) addStatus(t, isBig(t) ? 'slow' : 'stun', isBig(t) ? 2 : 1);
   }
   if (!o.reaction && src.side !== t.side) {
     if (ownMine) {
@@ -430,16 +495,23 @@ function hit(src, t, power, o = {}) {
       const reed = alliesOf(t).find(a => a.st.static);
       if (reed) hit(reed, src, STATIC_POWER, { type: 'electric', reaction: true });
     }
+    // Endurian's Sharp: a contact hit on it sends part of the damage back
+    // (1/8, or half while Spike armor is up). An exact amount, no boosts.
+    if (o.contact && !src.down && has(t, 'sharp') && dealt > 0) {
+      const n = Math.round(dealt * (t.st.spiky ? SPIKY_PART : SHARP_PART));
+      if (n > 0) { say(`${src.name} is pricked by ${t.name}'s spikes!`); hit(t, src, 0, { fixed: n, type: 'sharp', reaction: true }); }
+    }
   }
   // Water: an electric attack splashes 1/4 of the damage it did onto
   // everyone in the water on the target's side (the target too, if it's in
   // the water). The splash itself doesn't splash again.
   if (B.water && type === 'electric' && !o.reaction) {
-    const n = Math.round((toHp + soaked + walled) * WATER_SHOCK);
+    const n = Math.round(dealt * WATER_SHOCK);
+    // `splash`: the water itself, so it reaches a diving Scuba Zombie too.
     if (n > 0) (t.side === 'ally' ? B.allies : B.foes).filter(x => !x.down && x.inWater)
-      .forEach(x => hit(src, x, 0, { fixed: n, type: 'electric', reaction: true }));
+      .forEach(x => hit(src, x, 0, { fixed: n, type: 'electric', reaction: true, splash: true }));
   }
-  return toHp + soaked + walled;
+  return dealt;
 }
 
 // Water: change its temperature (fire heats it, cold chills it).
@@ -648,6 +720,44 @@ function comeAndGetMe(u) {
   addStatus(u, 'taunt', 1);
 }
 
+// ---- World 3 "pool" plants (Tangle kelp, Cattail) and Delay -------------------
+// Drag under (Tangle kelp): a regular zombie left at 30% HP or less is
+// pulled under and taken down. Bosses, rogues, graves and the Zomboni
+// (all armor) only take the hit.
+function dragUnder(u, t) {
+  if (t.down || isBig(t) || allArmor(t) || t.hp > t.maxHp * DRAG_UNDER_PART) return;
+  say(`${u.name} drags ${t.name} under!`);
+  t.lastHitBy = u;
+  wilt(t);
+}
+
+// Zap tail's 10% stun (bosses and rogues are Slowed instead).
+function zapStun(t) {
+  if (!t.down && chance(ZAP_STUN)) addStatus(t, isBig(t) ? 'slow' : 'stun', isBig(t) ? 2 : 1);
+}
+
+// Homing spike's free extras: 15% a Zap tail, 5% a Cat tail missile, at
+// the same enemy and for no sun. They home too.
+function homingBonus(u, t) {
+  if (!t.down && !u.down && chance(HOMING_ZAP)) {
+    say(`${u.name} follows up with a free Zap tail!`);
+    hit(u, t, MOVES.zap_tail.power, { type: 'electric', homing: true });
+    zapStun(t);
+  }
+  if (!t.down && !u.down && chance(HOMING_MISSILE)) {
+    say(`${u.name} launches a free Cat tail missile!`);
+    hit(u, t, MOVES.cattail_missile.power, { type: 'explosion', homing: true });
+  }
+}
+
+// Delay (Peashooter at level 13): the zombies still waiting this round go
+// after every plant that's still waiting.
+function delayZombies(u) {
+  const zombies = B.queue.filter(x => x.side !== u.side);
+  B.queue = B.queue.filter(x => x.side === u.side).concat(zombies);
+  say(zombies.length ? `${zombies.length} zombie${zombies.length > 1 ? 's are' : ' is'} delayed to the end of the round.` : 'No zombie is left to delay this round.');
+}
+
 // Holo spore: a random plant without an extra life gets one.
 function holoSpore(u) {
   const t = pick(alliesOf(u).filter(a => !a.lives));
@@ -705,16 +815,24 @@ function wilt(u) {
     else if (u.st.laststand && u.lives > 0) u.lives--;
     // A Zomboni's health is its armor, so it comes back with all of it.
     const solid = allArmor(u);
-    u.hp = u.maxHp; u.armor = solid ? u.armorMax : 0; u.armorBroken = !solid; u.st = {}; u.puffRiders = 0;
+    u.hp = u.maxHp; u.armor = solid ? u.armorMax : 0; u.armorBroken = !solid; u.st = {}; u.puffRiders = 0; u.diving = false;
     say(idol ? `${idol.name}'s Idol brings ${u.name} back!` : `${u.name} gets right back up!`);
     sfx.heal();
     return;
   }
-  u.hp = 0; u.down = true; u.st = {};
+  // Potato Mine at level 15 (Out with a bang): whoever took it out gets
+  // blasted. (Checked before its statuses are cleared, so Disabled stops it.)
+  const bang = has(u, 'outWithABang') && u.lastHitBy;
+  u.hp = 0; u.down = true; u.st = {}; u.diving = false;
   u.armed = false; u.airborne = false; u.aftershock = false; u.charged = false; u.skipNext = false;
   say(u.plant ? `${u.name} wilted!` : `${u.name} is defeated!`);
   sfx.wilt();
   if (u.side === 'foe') B.xp += u.def.xp;
+  // Only a real fighter on the other side (not hail or the bobsled).
+  if (bang && bang.side !== u.side && !bang.down && bang.hp != null) {
+    say(`${u.name} goes out with a bang!`);
+    hit(u, bang, BANG_POWER, { type: 'explosion', reaction: true });
+  }
 }
 
 function heal(u, amount, quiet) {
@@ -888,6 +1006,8 @@ function validTargets(u, mv) {
   }
   if (mv.target === 'ally') return alliesOf(u).filter(ok);
   if (mv.target === 'otherAlly') return alliesOf(u).filter(t => t !== u && ok(t));
+  // Two picks (Double shell donate): other plants, not the one already picked.
+  if (mv.target === 'twoAllies') return alliesOf(u).filter(t => t !== u && t !== B.first && ok(t));
   if (mv.target === 'deadAlly') return alliesOf(u, true).filter(t => t.down);
   return [];
 }
@@ -902,8 +1022,12 @@ function doMove(u, id, t) {
   say(`${u.name} uses ${mv.name}${on}!`);
   if (mv.uses) u.usesLeft[id] = usesLeft(u, id) - 1;
   // Fume shroom's Pierce: every attack goes through armor and shields.
-  const o = { type: mv.type, contact: mv.contact, pierce: mv.pierce || has(u, 'pierceAll'), bust: mv.bust };
+  const o = { type: mv.type, contact: mv.contact, pierce: mv.pierce || has(u, 'pierceAll'), bust: mv.bust, slam: mv.slam, homing: mv.homing };
   if (u.chargeReady && mv.power) { o.mult = CHARGE_MULT; u.chargeReady = false; }
+  // Bonk Choy at level 15 (First impression): its first attack each wave does 1.5x.
+  if (u.impressReady && mv.power) { o.mult = (o.mult || 1) * IMPRESSION_MULT; u.impressReady = false; say(`${u.name} makes a first impression!`); }
+  // Dolphin Rider's Dolphin hop: its first attack each wave hops over shields.
+  if (u.hopReady && mv.power) { o.pierce = true; u.hopReady = false; say(`${u.name} hops over the shields!`); }
   // Vault on a plant: its first hit in the wave goes through armor.
   if (u.vaultReady && mv.power) { o.pierce = true; u.vaultReady = false; say(`${u.name} vaults over the armor!`); }
   // Torchwood's Flame on (or Kindle): non-contact, non-ice attacks turn to fire, 1.5x.
@@ -914,9 +1038,10 @@ function doMove(u, id, t) {
   // Water: an attack that makes contact steps the attacker into the water,
   // one that doesn't steps it out. A fire attack heats the water, a cold
   // (ice) one chills it.
+  // Water-bodied zombies always stay in, and Cattail's lily pad keeps it out.
   if (B.water && mv.power) {
     const was = !!u.inWater;
-    u.inWater = !!o.contact;
+    u.inWater = has(u, 'lilyPad') ? false : has(u, 'waterBodied') ? true : !!o.contact;
     if (was !== u.inWater) say(`${u.name} ${u.inWater ? 'wades into' : 'climbs out of'} the water.`);
     if (o.type === 'fire') setWater('hot');
     if (o.type === 'ice') setWater('cold');
@@ -933,6 +1058,12 @@ function doMove(u, id, t) {
     }
     // Puffs lent by Shroom shield hit along at half power.
     if (u.puffRiders && mv.power) riderHits(u, mv, t);
+    // Peashooter at level 15 (Pea barrage chance): a single-target attack
+    // sometimes fires 4 more peas at the same enemy.
+    if (has(u, 'peaBarrage') && mv.power && mv.target === 'foe' && !t.down && !u.down && chance(PEA_BARRAGE_CHANCE)) {
+      say(`${u.name} fires a pea barrage!`);
+      for (let i = 0; i < PEA_BARRAGE_SHOTS && !t.down; i++) hit(u, t, MOVES.pea_shot.power, { type: 'blunt' });
+    }
   }
   if (mv.after && !u.down) mv.after(u, t);
   flushTally();
@@ -1013,12 +1144,22 @@ function playerTarget(uid) {
   const mv = moveFor(u, B.pick);
   const t = validTargets(u, mv).find(x => x.uid === uid);
   if (!t) return false;
+  // A move with two picks: remember the first and wait for the second
+  // (unless nobody else is left to pick).
+  if (mv.target === 'twoAllies' && !B.first) {
+    B.first = t;
+    if (validTargets(u, mv).length) { render(); return true; }
+    doMove(u, B.pick, null);
+    B.first = null;
+    return true;
+  }
   doMove(u, B.pick, t);
+  B.first = null;
   return true;
 }
 
 function cancelPick() {
-  if (B && B.phase === 'target') { B.phase = 'pick'; B.pick = null; render(); }
+  if (B && B.phase === 'target') { B.phase = 'pick'; B.pick = null; B.first = null; render(); }
 }
 
 function soakSun() {
@@ -1052,7 +1193,9 @@ function aiAct(u) {
   // Ready moves: off cooldown, and with someone to use them on (Cheer
   // needs another zombie).
   const others = alliesOf(u).filter(a => a !== u);
-  const ready = u.moves.filter(m => !u.cd[m] && (MOVES[m].target !== 'otherAlly' || others.length));
+  // A move with `ok` (Shark circle: someone in the water) needs a fitting target.
+  const fits = m => livingFoes(u).filter(t => !t.grave && (!MOVES[m].ok || MOVES[m].ok(u, t)));
+  const ready = u.moves.filter(m => !u.cd[m] && (MOVES[m].target !== 'otherAlly' || others.length) && (!MOVES[m].ok || fits(m).length));
   let id;
   if (u.id === 'roguebonk') {
     // Rogue Bonk Choy trains, then throws its Wind-up punch.
@@ -1064,8 +1207,10 @@ function aiAct(u) {
     const specials = ready.filter(m => MOVES[m].cd);
     id = specials.length ? pick(specials) : pick(ready);
   }
+  // Nothing it can use right now (every move waiting or without a target).
+  if (!id) { say(`${u.name} waits.`); return afterAction(u); }
   const mv = MOVES[id];
-  const t = mv.target === 'foe' ? aiTarget(u) : mv.target === 'otherAlly' ? pick(others) : u;
+  const t = mv.target === 'foe' ? (mv.ok ? pick(fits(id)) : aiTarget(u)) : mv.target === 'otherAlly' ? pick(others) : u;
   if (!t) { say(`${u.name} can't reach anyone!`); return afterAction(u); }
   doMove(u, id, t);
 }

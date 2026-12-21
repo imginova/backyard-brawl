@@ -54,6 +54,13 @@
   --c-rider: #7fb0e0;
   --c-icepea: #9fd8ff;
   --c-firepea: #ff8a2a;
+  --c-kelp: #6fa84a;
+  --c-durian: #c8c84a;
+  --c-cattail: #f0a8d8;
+  --c-scuba: #4ab0d8;
+  --c-dolphin: #7aa8c8;
+  --c-octo: #b060c0;
+  --c-shark: #9aa8b8;
 
   --display: 'VT323', ui-monospace, monospace;
   --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
@@ -93,6 +100,8 @@ pre { margin: 0; font-family: var(--mono); }
 .c-acorn { color: var(--c-acorn); } .c-icecube { color: var(--c-icecube); }
 .c-zomboni { color: var(--c-zomboni); } .c-rider { color: var(--c-rider); }
 .c-icepea { color: var(--c-icepea); } .c-firepea { color: var(--c-firepea); }
+.c-kelp { color: var(--c-kelp); } .c-durian { color: var(--c-durian); } .c-cattail { color: var(--c-cattail); }
+.c-scuba { color: var(--c-scuba); } .c-dolphin { color: var(--c-dolphin); } .c-octo { color: var(--c-octo); } .c-shark { color: var(--c-shark); }
 
 /* ---- Title ---- */
 #scr-title { text-align: center; padding-top: 40px; }

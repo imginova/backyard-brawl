@@ -45,6 +45,8 @@ function chipsHtml(u) {
   // World 2.
   // Water (world 3): standing in it.
   if (inWaterOf(u)) chips.push(`<span class="chip" title="In the ${B.water} water">In water</span>`);
+  if (B && [...B.foes, ...B.allies].some(x => !x.down && x.circling === u)) chips.push('<span class="chip bad" title="Shark circle: get out of the water before the shark\'s next turn, or take a big bite">Circled</span>');
+  if (u.diving) chips.push('<span class="chip good" title="Only Slam moves, homing moves and the water can hurt it">Underwater</span>');
   if (has(u, 'swarm')) chips.push(`<span class="chip good">${puffCount(u)} puffs</span>`);
   if (has(u, 'growth')) chips.push(`<span class="chip good" title="${SUN_STAGES[u.stage].sun} sun a turn">Stage ${u.stage + 1}</span>`);
   if (u.lives) chips.push('<span class="chip good" title="Comes straight back the next time it falls">Extra life</span>');
@@ -124,7 +126,8 @@ function actionsHtml(u) {
     <span class="dim">Ability: ${esc(ab.name)}: ${esc(ab.desc)}</span></div>`;
   if (B.phase === 'target') {
     const mv = moveFor(u, B.pick);
-    return `${head}<div class="hint">Pick a target for <b>${esc(mv.name)}</b>: click a glowing card.
+    const which = mv.target === 'twoAllies' ? (B.first ? ` (second plant; first: ${esc(B.first.name)})` : ' (first plant)') : '';
+    return `${head}<div class="hint">Pick a target for <b>${esc(mv.name)}</b>${which}: click a glowing card.
       <button data-act="cancel">Cancel (Esc)</button></div>${info}`;
   }
   const buttons = u.moves.map((id, i) => {
