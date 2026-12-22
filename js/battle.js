@@ -1263,8 +1263,16 @@ function winBattle() {
   // A win in fewer rounds than the battle's `par` counts toward Dual
   // Pistol Acorn's secret (the Pool).
   const wasOpen = secretPoolOpen();
-  if (B.def.par && B.round < B.def.par) progress.fastWins = Object.assign({}, progress.fastWins, { [B.key]: true });
+  const quick = B.def.par && B.round < B.def.par;
+  const counted = !!(progress.fastWins && progress.fastWins[B.key]);
+  if (quick) progress.fastWins = Object.assign({}, progress.fastWins, { [B.key]: true });
   const lines = [];
+  // Say when a win beat the quick draw, with the count so far (owner,
+  // 2026-12-21), until the secret path has opened.
+  if (quick && !wasOpen) {
+    const n = Object.keys(progress.fastWins).filter(k => BATTLES[k] && BATTLES[k].par).length;
+    lines.push(`Quick draw! Won in ${B.round} rounds, under ${B.def.par}${counted ? ' (this fight already counted)' : ''}. ${Math.min(n, ACORN_FAST_WINS)} of ${ACORN_FAST_WINS}.`);
+  }
   // The Pool's stages: the first win lets these plants grow to level 15.
   // (Said before the XP, which can now take them past 10.)
   if (first) (B.def.cap15 || []).filter(id => progress.owned[id]).forEach(id => lines.push(`${PLANTS[id].name} can now grow to level 15!`));
